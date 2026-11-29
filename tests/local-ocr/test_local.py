@@ -46,7 +46,7 @@ class LocalTests(unittest.TestCase):
         self.folder=tempfile.TemporaryDirectory()
         self.key='test-only-private-key-0123456789abcdef'
         self.env=patch.dict(os.environ,{'APP_SPORT_API_KEY':self.key,'ALLOWED_ORIGINS':'https://local.test','OCR_DB':self.folder.name+'/ocr.sqlite3'})
-        self.env.start();self.web=TestClient(api.app)
+        self.env.start();self.web=TestClient(api.app,base_url='https://local.test')
         self.origin={'Origin':'https://local.test'}
         stream=io.BytesIO();Image.new('RGB',(10,10),'white').save(stream,format='PNG')
         self.image={'id':'img-1','timestamp_seconds':None,'data_url':'data:image/png;base64,'+base64.b64encode(stream.getvalue()).decode()}
@@ -118,6 +118,31 @@ class LocalTests(unittest.TestCase):
         headers=self.login()
         with patch.object(api.time,'time',return_value=10_000_000_000):
             self.assertEqual(self.web.post('/v1/analyze',headers=headers,json=self.body).status_code,401)
+
+    def test_device_cookie_restores_access_without_key_and_logout_forgets_it(self):
+        self.login()
+        cookie=self.web.cookies.get(api.DEVICE_COOKIE)
+        self.assertTrue(cookie);self.assertNotIn(self.key,cookie)
+        restored=self.web.post('/v1/session',headers=self.origin,json={})
+        self.assertEqual(restored.status_code,200)
+        self.assertTrue(api.verify(restored.json()['token'],'access',900))
+        self.assertFalse(api.verify(cookie,'access',900))
+        self.assertFalse(api.verify(restored.json()['token'],'device',api.DEVICE_SECONDS))
+        logout=self.web.post('/v1/logout',headers=self.origin,json={})
+        self.assertEqual(logout.status_code,200)
+        self.assertEqual(self.web.post('/v1/session',headers=self.origin,json={}).status_code,401)
+
+    def test_device_cookie_flags_tampering_expiry_and_key_rotation(self):
+        response=self.web.post('/v1/session',headers=self.origin,json={'username':'pdo','password':self.key})
+        header=response.headers['set-cookie']
+        for flag in ['HttpOnly','Secure','SameSite=strict','Max-Age=604800','Path=/v1/']:self.assertIn(flag,header)
+        cookie=self.web.cookies.get(api.DEVICE_COOKIE)
+        self.assertTrue(api.verify(cookie,'device',api.DEVICE_SECONDS))
+        self.assertFalse(api.verify(cookie+'tampered','device',api.DEVICE_SECONDS))
+        with patch.object(api.time,'time',return_value=10_000_000_000):
+            self.assertFalse(api.verify(cookie,'device',api.DEVICE_SECONDS))
+        with patch.dict(os.environ,{'APP_SPORT_API_KEY':'another-private-key-0123456789abcdef'}):
+            self.assertFalse(api.verify(cookie,'device',api.DEVICE_SECONDS))
 
     def test_single_analysis_and_persistent_limits(self):
         headers=self.login();entered=threading.Event();release=threading.Event()

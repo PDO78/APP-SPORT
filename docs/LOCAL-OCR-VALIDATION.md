@@ -6,7 +6,7 @@
 |---|---|
 | `npm test` | 55 tests réussis, exports et protocole conservés. |
 | `npm run test:browser` | Navigation, traitement vidéo, revue avant formulaire et TCX réussis avec réponse IA simulée ; cette ligne seule ne prouve aucune lecture réelle. |
-| Tests Python locaux | 11 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites et exclusion des analyses concurrentes. |
+| Tests Python locaux | 13 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites et exclusion des analyses concurrentes. |
 | Ancien JPEG réel du rameur | Lecture réelle des 5 totaux/réglages et de PAUSE, sans moyenne inventée. Le fichier porte **10:08, 1449 m, 78 calories, 232 coups, niveau 6**. Cadence et puissance nulles reconnues comme instantanées. |
 | Vraie vidéo `IMG_0204(2).mp4` | Vrai décodage navigateur, extraction automatique puis vrai OCR de toutes les images retenues. Nombres **138, 81, 15:19, 1.356** retrouvés. CALS, TIME et KM reconnus ; le libellé de 81 reste non confirmé. |
 | Docker/HTTPS/navigateur mobile | Vrai serveur OCR, réseau interne sans accès Internet, limite 512 Mo sans swap / 0,75 cœur / 64 tâches, revue avant formulaire, moyennes laissées vides et TCX téléchargé. Aucun fournisseur simulé dans ce parcours. Aucun arrêt pour dépassement mémoire observé. |
@@ -34,3 +34,11 @@ Pas d’appel OpenAI, pas de coût API, pas d’activité créée ou supprimée 
 ## Correction du build après installation
 
 Le journal de TESLAMATE-PDO a montré un échec `permission denied` lorsque le client Docker parcourait `deploy/private/data`, créé avec des permissions privées. Les builds utilisent maintenant des contextes de sources séparés (`build/web`, `build/ocr`, `build/vision`) préparés depuis une liste explicite, avec des exclusions Docker en complément. Les données et secrets ne sont ni déplacés ni rendus lisibles. Deux tests de régression couvrent les trois constructions avec des fichiers/dossiers privés inaccessibles et le refus d’un fichier inattendu dans un contexte généré.
+
+## Parcours automatique et connexion mémorisée
+
+Ajout : cookie local Secure/HttpOnly/SameSite Strict de sept jours, accès court renouvelé automatiquement, déconnexion et invalidation par rotation de clé. La clé personnelle n’est pas enregistrée dans le stockage JavaScript. La prise/sélection locale de photos déclenche une seule analyse ; une nouvelle sélection remplace la précédente. Le traitement payant OpenAI reste manuel avec consentement explicite.
+
+Le test `tests/local-ocr/automatic-browser.mjs` utilise le vrai serveur d’authentification, un proxy HTTPS et une réponse OCR **simulée**. Il vérifie 2312 m dans le formulaire et le TCX, l’absence du placeholder 5 km, l’analyse automatique, le remplacement des images, le renouvellement d’accès, la connexion après rechargement sans ressaisie, les attributs du cookie et la déconnexion. Les tests Python vérifient aussi expiration, falsification, séparation des cookies/appels API et rotation de clé. Ce test d’interface ne prouve pas la lecture de la photo actuelle IMG_0205, toujours indisponible comme fichier dans cet environnement.
+
+Le parcours Docker avec médias réels a été adapté à l’analyse automatique et à la reconnexion après rechargement. Les limites de lecture décrites plus haut restent applicables. Aucun export ni import n’est lancé à la prise de photo.

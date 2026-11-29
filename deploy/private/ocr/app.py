@@ -20,6 +20,8 @@ from engine import analyze, decode
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
 analysis_lock=threading.Lock()
 schema=json.loads(Path(__file__).with_name('schema.json').read_text())
+DEVICE_COOKIE='__Secure-app-sport-ocr-device'
+DEVICE_SECONDS=7*86400
 
 
 class Error(Exception):
@@ -58,22 +60,32 @@ def quota(kind,amount=1,limit=20,seconds=60):
 def b64(raw):return base64.urlsafe_b64encode(raw).decode().rstrip('=')
 
 
-def issue():
-    expires=int(time.time())+900
-    body=b64(json.dumps({'exp':expires,'nonce':secrets.token_urlsafe(16)}).encode())
+def signed(kind,seconds):
+    expires=int(time.time())+seconds
+    body=b64(json.dumps({'kind':kind,'exp':expires,'nonce':secrets.token_urlsafe(16)}).encode())
     signature=b64(hmac.digest(secret().encode(),body.encode(),'sha256'))
-    return {'token':body+'.'+signature,'expires_at':expires*1000}
+    return body+'.'+signature,expires
 
 
-def authenticated(request):
+def verify(token,kind,maximum):
     try:
-        token=request.headers.get('Authorization','').removeprefix('Bearer ')
+        if not isinstance(token,str) or len(token)>2048:return False
         body,signature=token.split('.')
         expected=b64(hmac.digest(secret().encode(),body.encode(),'sha256'))
         payload=json.loads(base64.urlsafe_b64decode(body+'='*((-len(body))%4)))
         now=time.time()
-        if not hmac.compare_digest(signature,expected) or not now<payload['exp']<=now+901:raise ValueError()
-    except Exception:raise Error(401,'Connecte-toi au service de reconnaissance locale.') from None
+        return hmac.compare_digest(signature,expected) and payload['kind']==kind and now<payload['exp']<=now+maximum+1
+    except Exception:return False
+
+
+def issue():
+    token,expires=signed('access',900)
+    return {'token':token,'expires_at':expires*1000}
+
+
+def authenticated(request):
+    token=request.headers.get('Authorization','').removeprefix('Bearer ')
+    if not verify(token,'access',900):raise Error(401,'Connecte-toi au service de reconnaissance locale.')
 
 
 async def body(request,maximum):
@@ -96,10 +108,25 @@ def health():return {'engine':'local','configured':len(os.getenv('APP_SPORT_API_
 
 @app.post('/v1/session')
 async def session(request:Request):
-    origin(request);quota('login',limit=10,seconds=900)
+    origin(request);secret()
     data=await body(request,2048)
+    if data=={}:
+        if not verify(request.cookies.get(DEVICE_COOKIE),'device',DEVICE_SECONDS):raise Error(401,'Connecte ce téléphone une première fois avec pdo et la clé personnelle.')
+        return issue()
+    quota('login',limit=10,seconds=900)
     if not isinstance(data,dict) or set(data)!={'username','password'} or data.get('username')!='pdo' or not isinstance(data.get('password'),str) or not hmac.compare_digest(data['password'].encode(),secret().encode()):raise Error(401,'Utilise pdo et la clé du service personnel, pas le mot de passe Garmin.')
-    return issue()
+    response=JSONResponse(issue())
+    device,_=signed('device',DEVICE_SECONDS)
+    response.set_cookie(DEVICE_COOKIE,device,max_age=DEVICE_SECONDS,path='/v1/',secure=True,httponly=True,samesite='strict')
+    return response
+
+
+@app.post('/v1/logout')
+def logout(request:Request):
+    origin(request)
+    response=JSONResponse({'ok':True})
+    response.delete_cookie(DEVICE_COOKIE,path='/v1/',secure=True,httponly=True,samesite='strict')
+    return response
 
 
 def validate(data):

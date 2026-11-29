@@ -8,7 +8,7 @@ https://{$APP_SPORT_LAN_HOST}:8443 {
     tls internal
     header X-Content-Type-Options nosniff
 
-    @vision path /v1/session /v1/analyze
+    @vision path /v1/session /v1/analyze /v1/logout
     handle @vision {
         reverse_proxy vision:8787 {
             header_up CF-Connecting-IP {remote_host}

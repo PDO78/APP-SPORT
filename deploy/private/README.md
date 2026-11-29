@@ -89,7 +89,11 @@ Dans **Reconnaissance locale gratuite**, utiliser l’identifiant **pdo** et **l
 python3 -c 'import json; from pathlib import Path; print(next(json.loads(l.split("=",1)[1]) for l in Path(".env").read_text().splitlines() if l.startswith("APP_SPORT_API_KEY=")))'
 ```
 
-Ne pas copier cette clé dans le chat. L’autorisation de reconnaissance est signée, expire après 15 minutes et reste seulement en mémoire dans le navigateur. Une vérification des valeurs et un consentement au traitement sur votre serveur sont toujours demandés. Les images ne sont pas conservées par l’API ; seuls les compteurs de limites persistent dans le nouveau volume `ocr-data`.
+Ne pas copier cette clé dans le chat. La première connexion associe ce navigateur pendant **sept jours** avec un cookie signé, **Secure, HttpOnly et SameSite=Strict**, limité aux routes `/v1/`. La clé personnelle n’est jamais placée dans localStorage ou sessionStorage. L’accès court de 15 minutes reste en mémoire et est renouvelé automatiquement à partir du cookie, sans ressaisie. La déconnexion efface la mémorisation ; la rotation de la clé du serveur invalide les autorisations. Utiliser Safari hors navigation privée pour conserver la connexion après fermeture.
+
+En mode local, **prendre ou choisir une photo déclenche l’analyse automatiquement**, sans bouton d’analyse ni case de consentement répétée. L’interface annonce le traitement sur le serveur privé. Une nouvelle sélection remplace les images précédentes ; sélectionner plusieurs photos ensemble pour analyser plusieurs écrans de la même séance. Les vidéos conservent leur extraction et analyse automatiques. Les résultats sont toujours présentés avant la reprise dans le formulaire ; la vérification avant export ou Garmin reste obligatoire. Les images et les valeurs de séance ne sont pas sauvegardées par le cookie. Le bouton « Relancer la reconnaissance » reste disponible pour une reprise volontaire.
+
+Les exemples numériques des champs vides ont été supprimés : le « 5 » à côté de km était un placeholder, jamais une donnée de séance enregistrée. Le rameur utilise les mètres par défaut et le formulaire conserve l’unité de la valeur réellement reconnue ; si la distance n’est pas reconnue, le champ reste vide avec un message explicite. Les images ne sont pas conservées par l’API ; seuls les compteurs de limites persistent dans le nouveau volume `ocr-data`.
 
 ### Fiabilité et limites connues
 
