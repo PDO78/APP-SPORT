@@ -1,0 +1,23 @@
+{
+    admin off
+    auto_https disable_redirects
+    default_sni {$APP_SPORT_LAN_HOST}
+}
+
+https://{$APP_SPORT_LAN_HOST}:8443 {
+    tls internal
+    header X-Content-Type-Options nosniff
+
+    handle /v1/* {
+        reverse_proxy garmin:8766
+    }
+    handle /garmin-config.js {
+        header Content-Type application/javascript
+        header Cache-Control no-store
+        respond "window.APP_SPORT_GARMIN_CONFIG={backendURL:window.location.origin};" 200
+    }
+    handle {
+        root * /srv
+        file_server
+    }
+}

@@ -1,0 +1,6 @@
+**
+!index.html
+!*.js
+!deploy/
+!deploy/private/
+!deploy/private/Caddyfile

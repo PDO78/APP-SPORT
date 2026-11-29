@@ -30,3 +30,7 @@ Une passerelle Python/Docker est livrée dans `garmin-service/`, adaptée aux va
 L’envoi dispose d’une déduplication SQLite et d’un suivi après interruption. Une réponse incertaine ne devient jamais une réussite et ne déclenche pas de nouvel envoi. L’export TCX/FIT existant et les imports manuels restent disponibles.
 
 Voir [la configuration et les tests de la passerelle](docs/GARMIN-SERVICE.md). Aucune URL de service n’est configurée par défaut, aucun serveur n’est déployé automatiquement. Les essais utilisent Garmin simulé : aucun import réel n’est revendiqué.
+
+## Installation privée à la maison
+
+Le déploiement [deploy/private](deploy/private/README.md) héberge l’interface et la passerelle sous une même origine HTTPS locale, sans ouvrir de port de box ni exposer l’API Python sur l’hôte. Son installateur copie la configuration Garmin du conteneur existant sans l’afficher et utilise des jetons séparés. Un certificat de confiance local doit être installé sur le téléphone. Ce déploiement ne configure pas à lui seul le backend OpenAI.

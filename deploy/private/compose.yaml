@@ -1,0 +1,39 @@
+name: app-sport-private
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/private/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_SPORT_LAN_HOST: ${APP_SPORT_LAN_HOST:?Adresse privée requise}
+      NO_PROXY: garmin
+    ports:
+      - "${APP_SPORT_LAN_HOST}:8443:8443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - garmin
+    security_opt:
+      - no-new-privileges:true
+  garmin:
+    build: ../../garmin-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GARMINTOKENS: /data/tokens
+      APP_SPORT_DB: /data/app-sport.sqlite3
+      ALLOWED_ORIGINS: https://${APP_SPORT_LAN_HOST}:8443
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  caddy-data:
+  caddy-config:
