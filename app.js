@@ -20,7 +20,7 @@ function render(){
 }
 function add(source){invalidateVision();if(frames.length>=12)throw Error('Limite de 12 images atteinte. Efface les images pour recommencer.');const canvas=document.createElement('canvas'),ratio=Math.min(1,1600/source.width);canvas.width=Math.round(source.width*ratio);canvas.height=Math.round(source.height*ratio);canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);frames.push({src:canvas.toDataURL('image/png'),selected:true});render();}
 async function autoPhotos(){
- if(!SportVisionClient.local||!autoPending||autoStarting||busy||videoProcessing||!frames.some(f=>f.selected))return;
+ if(!SportVisionClient.local||!autoPending||autoStarting||busy||videoProcessing||window.accountImportBusy?.()||!frames.some(f=>f.selected))return;
  autoStarting=true;const batch=photoBatch;
  try{
   if(!await SportVisionClient.connectionReady()){status('Photo conservée. Connecte ce téléphone une première fois ou rétablis la connexion : elle sera analysée automatiquement.');return;}
@@ -28,9 +28,9 @@ async function autoPhotos(){
   autoPending=false;await $('analyze').onclick();
  }finally{autoStarting=false;if(autoPending&&batch!==photoBatch)queueMicrotask(autoPhotos);}
 }
-window.addEventListener('vision-ready',()=>{autoPhotos();});
+window.addEventListener('vision-ready',()=>{autoPhotos();});window.addEventListener('account-import-idle',()=>{autoPhotos();});
 async function photos(event){
- if(busy||videoProcessing)return;
+ if(busy||videoProcessing||window.accountImportBusy?.())return;
  const files=Array.from(event.target.files),batch=++photoBatch;event.target.value='';
  if(!files.length)return;
  if(SportVisionClient.local){$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;$('recognition').textContent='Nouvelle photo reçue : vérifie les résultats avant de les reprendre dans le formulaire.';autoPending=false;frames=[];invalidateVision();window.SportVideo?.clear();render();}
@@ -49,7 +49,7 @@ function controls(active){
  for(const id of ['photo','photos','videoFile','videoLibrary','capture','clearFrames','eq','newSession','autoVideo','visionUsername','visionPassword','visionLoginButton'])$(id).disabled=active;
  $('cancelOCR').hidden=!active;$('visionApply').disabled=active||!pendingVision;
  $('visionDiagnostic').disabled=active||!pendingVision;
- $('frames').querySelectorAll('input,button,select').forEach(input=>input.disabled=active);window.SportVideo?.update();
+ $('frames').querySelectorAll('input,button,select').forEach(input=>input.disabled=active);window.SportVideo?.update();window.dispatchEvent(new Event('session-controls-changed'));
 }
 function invalidateVision(){pendingVision=null;$('visionReview').hidden=true;$('visionSources').replaceChildren();$('visionReadingList').replaceChildren();$('visionApply').disabled=true;$('visionDiagnosticSection').hidden=true;$('visionDiagnosticStatus').textContent='';$('ocrText').textContent='';}
 function showVision(reply,equipment){
@@ -75,7 +75,7 @@ $('visionDiagnostic').onclick=()=>{
 $('cancelOCR').onclick=()=>{analysisController?.abort();status('Annulation de l’analyse IA…');};
 window.addEventListener('vision-logout',()=>{autoPending=false;analysisController?.abort();invalidateVision();});
 $('analyze').onclick=async()=>{
- const selected=frames.filter(f=>f.selected);if(busy||videoProcessing)return false;
+ const selected=frames.filter(f=>f.selected);if(busy||videoProcessing||window.accountImportBusy?.())return false;
  if(!selected.length){status('Sélectionne au moins une image.');return false;}
  busy=true;const id=++generation;analysisController=new AbortController();const signal=analysisController.signal;invalidateVision();$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;render();controls(true);const equipment=$('eq').value;
  const timer=setTimeout(()=>analysisController?.abort(),SportVisionClient.local?165000:110000);
@@ -94,10 +94,10 @@ $('visionApply').onclick=()=>{
  $('recognition').textContent=['Valeurs reprises après vérification du résultat IA. Les valeurs absentes, incertaines et les mesures instantanées non pertinentes restent vides.',...mapped.warnings].join('\n');location.hash='manual';
 };
 
-window.clearSessionMedia=function(){if(busy||videoProcessing)return false;$('clearFrames').click();return true;};
+window.clearSessionMedia=function(){if(busy||videoProcessing||window.accountImportBusy?.())return false;$('clearFrames').click();return true;};
 window.ocrBusy=()=>busy||videoProcessing;
 window.SportMedia={
- beginVideo(){if(busy||videoProcessing)throw Error('Un traitement est déjà en cours.');++photoBatch;autoPending=false;$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;videoProcessing=true;render();controls(true);$('cancelOCR').hidden=true;},
+ beginVideo(){if(busy||videoProcessing||window.accountImportBusy?.())throw Error('Un traitement est déjà en cours.');++photoBatch;autoPending=false;$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;videoProcessing=true;render();controls(true);$('cancelOCR').hidden=true;},
  setVideoFrames(items){if(busy)throw Error('Une analyse IA est en cours.');invalidateVision();frames=items.map(item=>({...item,selected:true,origin:'video'}));videoProcessing=false;render();controls(false);},
  endVideo(){videoProcessing=false;render();controls(busy);},
  analyze:()=> $('analyze').onclick()

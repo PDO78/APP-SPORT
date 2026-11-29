@@ -33,7 +33,7 @@ Le rythme de traitement sur l’ARM, les nouvelles photos et Safari iPhone physi
 
 Les tests sans Internet utilisent les modèles inclus dans l’image. RapidOCR est installé sans ses dépendances automatiques après installation explicite de celles-ci, avec OpenCV **headless** en remplacement de la variante graphique. Cela évite l’installation de bibliothèques GUI sur ce serveur sans écran. Le build de développement a utilisé le bundle CA du proxy cloud en secret BuildKit, sans désactiver TLS ni embarquer de certificat interne.
 
-Pas d’appel OpenAI, pas de coût API, pas d’activité créée ou supprimée dans Garmin. `tcx.js`, `fit.js` et `session.js` sont inchangés. Aucun déploiement sur TESLAMATE-PDO n’a été exécuté depuis le cloud ; la mise à jour doit être lancée dans le terminal de ce serveur. `main` et `gh-pages` restent inchangées.
+Pas d’appel OpenAI, pas de coût API, pas d’activité créée ou supprimée dans Garmin. `tcx.js` et `fit.js` sont inchangés. Le parcours de compte utilisateur adapte ensuite `session.js` pour présenter l’export de secours et protéger les valeurs pendant l’envoi ; voir [ACCOUNTS.md](ACCOUNTS.md). Aucun déploiement sur TESLAMATE-PDO n’a été exécuté depuis le cloud ; la mise à jour doit être lancée dans le terminal de ce serveur. `main` et `gh-pages` restent inchangées.
 
 ## Correction du build après installation
 

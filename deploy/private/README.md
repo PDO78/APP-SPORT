@@ -1,6 +1,6 @@
 # APP-SPORT sur le réseau domestique
 
-Ce déploiement ajoute une application séparée. Il ne modifie ni `rowing-fit-merge`, ni ses volumes, ni les activités Garmin. Une copie des jetons est utilisée. Aucun port de box, tunnel Internet ou domaine public n’est nécessaire.
+Ce déploiement ajoute une application séparée. Il ne modifie ni `rowing-fit-merge`, ni ses volumes, ni les activités Garmin. Une copie des anciens jetons reste disponible pour les outils historiques ; le parcours principal connecte le compte saisi par chaque utilisateur. Aucun port de box, tunnel Internet ou domaine public n’est nécessaire.
 
 ## Installation sur TESLAMATE-PDO
 
@@ -10,7 +10,7 @@ Après connexion SSH, depuis une copie de la branche `feature/ai-vision` :
 python3 deploy/private/setup.py --host 192.168.1.110 --source-container rowing-fit-merge
 ```
 
-L’installateur nécessite Python 3, Docker Compose et les droits Docker déjà utilisés par `pdo`. Il récupère sans les afficher les deux variables Garmin du conteneur source, crée une clé APP-SPORT distincte dans `.env` (600), copie ses jetons dans le **nouveau** dossier `deploy/private/data`, construit puis lance deux conteneurs séparés. Les nouveaux fichiers sont exclus de Git. Il refuse d’écraser une configuration existante. En cas de build interrompu après préparation, reprendre avec les commandes de la section suivante ; ne pas relancer la copie ni supprimer les données.
+L’installateur nécessite Python 3, Docker Compose et les droits Docker déjà utilisés par `pdo`. Il récupère sans les afficher les deux variables Garmin du conteneur source, crée une clé APP-SPORT distincte dans `.env` (600), copie ses jetons dans le **nouveau** dossier `deploy/private/data`, construit puis lance trois conteneurs séparés. Les nouveaux fichiers sont exclus de Git. Il refuse d’écraser une configuration existante. En cas de build interrompu après préparation, reprendre avec les commandes de la section suivante ; ne pas relancer la copie ni supprimer les données.
 
 L’application sera disponible à **https://192.168.1.110:8443**. Seule l’IPv4 privée indiquée est publiée. L’API Python n’a aucun port publié sur l’hôte. Le frontend et l’API partagent la même origine HTTPS, évitant un appel GitHub Pages vers du HTTP local. Le JavaScript de connexion est configuré automatiquement, sans clé embarquée.
 
@@ -42,7 +42,11 @@ Le fichier `.crt` est un certificat **public**, jamais la clé privée Caddy. Le
 
 Ouvrir ensuite l’adresse HTTPS dans Safari/Chrome **sans alerte de certificat**. Une fois la confiance installée, les API de caméra/vidéo et les requêtes protégées utilisent un contexte HTTPS. Le fonctionnement physique iPhone/Android reste à tester.
 
-## Connexion Garmin et maintenance
+## Connexion au compte utilisateur et maintenance
+
+Dans le formulaire vérifié, choisir Garmin ou Strava. Pour Garmin, saisir son adresse et son mot de passe, puis le code de vérification si demandé. Le compte destinataire est affiché avant **Enregistrer la séance**. Aucun FIT n’est à télécharger. Pour Strava, une configuration OAuth initiale est nécessaire : voir [ACCOUNTS.md](../../docs/ACCOUNTS.md). Les mots de passe utilisateurs ne sont pas stockés ; les jetons sont chiffrés sur le serveur et les connexions expirent après sept jours.
+
+### Clé de reconnaissance OCR (distincte des comptes utilisateurs)
 
 Pour afficher **sur votre terminal privé uniquement** la nouvelle clé à saisir dans APP-SPORT :
 
@@ -50,7 +54,7 @@ Pour afficher **sur votre terminal privé uniquement** la nouvelle clé à saisi
 python3 -c 'import json; from pathlib import Path; print(next(json.loads(l.split("=",1)[1]) for l in Path(".env").read_text().splitlines() if l.startswith("APP_SPORT_API_KEY=")))'
 ```
 
-Ne pas envoyer cette sortie dans le chat. Dans APP-SPORT, sélectionner Garmin, saisir cette clé, vérifier les valeurs et confirmer l’envoi. Aucun import de séance n’est exécuté par l’installation. Les restrictions et états d’import restent ceux de [la passerelle Garmin](../../docs/GARMIN-SERVICE.md).
+Ne pas envoyer cette sortie dans le chat. Cette clé sert à la reconnaissance OCR locale. Elle n’est plus demandée pour la connexion au compte Garmin dans le parcours principal. Aucun import de séance n’est exécuté par l’installation. Les anciennes routes de la [passerelle personnelle](../../docs/GARMIN-SERVICE.md) sont conservées dans le code et désactivées par défaut dans ce déploiement ; le compte utilisateur saisi est le seul destinataire du nouveau parcours.
 
 Pour reprendre après préparation ou mettre à jour le code, depuis `deploy/private` :
 
@@ -83,7 +87,7 @@ docker compose up -d --build
 
 Aucun script OpenAI n’est nécessaire. Conserver les volumes existants : le certificat reste valide et les jetons Garmin ne sont pas remplacés. Recharger ensuite Safari à `https://192.168.1.110:8443`.
 
-Dans **Reconnaissance locale gratuite**, utiliser l’identifiant **pdo** et **la clé APP-SPORT du service personnel**, identique à celle de l’envoi Garmin. Ce n’est ni le mot de passe SSH, ni celui de Garmin, ni une clé OpenAI. Pour l’afficher uniquement sur le terminal privé, depuis `deploy/private` :
+Dans **Reconnaissance locale gratuite**, utiliser l’identifiant **pdo** et **la clé APP-SPORT du service personnel**, utilisée auparavant pour la passerelle personnelle. Ce n’est ni le mot de passe SSH, ni celui de Garmin, ni une clé OpenAI. Pour l’afficher uniquement sur le terminal privé, depuis `deploy/private` :
 
 ```sh
 python3 -c 'import json; from pathlib import Path; print(next(json.loads(l.split("=",1)[1]) for l in Path(".env").read_text().splitlines() if l.startswith("APP_SPORT_API_KEY=")))'

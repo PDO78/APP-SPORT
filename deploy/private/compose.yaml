@@ -28,6 +28,7 @@ services:
       GARMINTOKENS: /data/tokens
       APP_SPORT_DB: /data/app-sport.sqlite3
       ALLOWED_ORIGINS: https://${APP_SPORT_LAN_HOST}:8443
+      APP_SPORT_ENABLE_LEGACY_GARMIN: "0"
     volumes:
       - ./data:/data
     read_only: true

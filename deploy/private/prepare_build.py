@@ -2,7 +2,7 @@
 from pathlib import Path
 import shutil
 
-PUBLIC=['index.html','app.js','ocr.js','tcx.js','fit.js','session.js','video.js','video-scenes.js','regions.js','image-processing.js','lcd.js','vision-client.js','vision-contract.js','vision-results.js','vision-diagnostics.js','vision-config.js','garmin-client.js','garmin-config.js']
+PUBLIC=['index.html','app.js','ocr.js','tcx.js','fit.js','session.js','video.js','video-scenes.js','regions.js','image-processing.js','lcd.js','vision-client.js','vision-contract.js','vision-results.js','vision-diagnostics.js','vision-config.js','garmin-client.js','accounts-client.js','garmin-config.js']
 
 
 def copy_sources(destination,sources):

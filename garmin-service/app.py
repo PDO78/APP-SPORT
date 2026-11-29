@@ -7,6 +7,7 @@ import base64
 import hashlib
 import hmac
 import io
+import importlib.util
 import json
 import logging
 import math
@@ -48,6 +49,8 @@ async def private_response(request, call_next):
 
 
 def authenticate(request):
+    if os.getenv('APP_SPORT_ENABLE_LEGACY_GARMIN','1')!='1':
+        raise HTTPException(404,'Ancienne passerelle désactivée. Connecte ton compte utilisateur.')
     key = os.getenv('APP_SPORT_API_KEY', '')
     if len(key) < 32:
         raise HTTPException(503, 'Clé du service absente ou trop courte (32 caractères minimum).')
@@ -246,3 +249,10 @@ async def import_workout(request: Request):
     summary = inspect_fit(raw)
     result = await run_in_threadpool(upload, raw, request_id, summary)
     return JSONResponse(result, status_code=200 if result['status'] == 'verified' else 202)
+
+
+# Module chargé par chemin aussi pour les tests qui importent cette application.
+_spec=importlib.util.spec_from_file_location('app_sport_accounts',Path(__file__).with_name('accounts.py'))
+accounts=importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(accounts)
+accounts.install(app,inspect_fit)

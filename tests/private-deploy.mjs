@@ -52,7 +52,7 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin);
  for(const eq of ['rameur','tapis','elliptique']){await page.locator('#accueil a[href="#'+eq+'"]').click();await page.locator('#'+eq+' a[href="#manual"]').click();assert(await page.locator('#manual').isVisible());await page.locator('#manual a[href="#accueil"]').click();}
- await page.goto(origin+'/#manual');await page.locator('#garminKey').fill(key);await page.locator('#garminConnect').click();await page.waitForFunction(()=>!document.getElementById('garminDisconnect').hidden);
+ await page.goto(origin+'/#manual');await page.locator('#manualExport').evaluate(e=>e.open=true);await page.locator('#garminKey').fill(key);await page.locator('#garminConnect').click();await page.waitForFunction(()=>!document.getElementById('garminDisconnect').hidden);
  assert.equal(await page.locator('#garminKey').inputValue(),'');assert.deepEqual(errors,[]);
  await page.goto(origin+'/#automatic');await page.evaluate(()=>setEq('rameur'));await page.locator('#visionUsername').fill('pdo');await page.locator('#visionPassword').fill(password);await page.locator('#visionLoginButton').click();await page.waitForFunction(()=>document.getElementById('visionAuthStatus').textContent.startsWith('Connecté'));
  await page.locator('#visionConsent').check();

@@ -23,13 +23,13 @@ Par défaut `backendURL` est vide : la reconnaissance IA est explicitement indis
 
 Cette phase se développe sur `feature/ai-vision`. Aucune fusion dans `main` ni publication automatique. La base Capacitor iOS/Android est conservée, mais aucun binaire natif n’est compilé ou distribué par cette phase. Les essais sur appareils physiques restent nécessaires après configuration du backend.
 
-## Envoi direct à votre service Garmin personnel
+## Envoi direct dans le compte de l'utilisateur
 
-Une passerelle Python/Docker est livrée dans `garmin-service/`, adaptée aux variables et jetons de votre service existant. Elle crée une nouvelle activité FIT après vérification des valeurs, sans supprimer ni remplacer une activité de montre. Rameur, tapis et elliptique sont pris en charge. Une clé d’accès saisie sur le téléphone reste uniquement en mémoire ; les identifiants Garmin restent sur votre serveur. **Cette version est personnelle, avec le compte Garmin du serveur, pas une connexion Garmin multiutilisateur.**
+Après vérification de la séance, choisir Garmin ou Strava puis connecter le compte destinataire. Garmin utilise l'adresse et le mot de passe saisis par l'utilisateur, avec un code de vérification si demandé. Strava utilise sa page officielle de connexion OAuth et nécessite une configuration Client ID/Secret sur le serveur. Aucun téléchargement FIT n'est nécessaire pour l'envoi direct. Les jetons sont chiffrés sur le serveur ; aucun mot de passe utilisateur n'est enregistré par ce parcours.
 
-L’envoi dispose d’une déduplication SQLite et d’un suivi après interruption. Une réponse incertaine ne devient jamais une réussite et ne déclenche pas de nouvel envoi. L’export TCX/FIT existant et les imports manuels restent disponibles.
+L'envoi et son suivi sont isolés par plateforme et compte utilisateur. Une réponse incertaine ne devient jamais une réussite et ne déclenche pas de renvoi. Le TCX/FIT de secours et les imports manuels restent disponibles dans une section facultative. Strava reçoit un résumé manuel sans GPS ; les calories connues figurent dans la description, car son API de création manuelle n'accepte pas ce champ.
 
-Voir [la configuration et les tests de la passerelle](docs/GARMIN-SERVICE.md). Aucune URL de service n’est configurée par défaut, aucun serveur n’est déployé automatiquement. Les essais utilisent Garmin simulé : aucun import réel n’est revendiqué.
+Voir [la connexion aux comptes, la configuration OAuth et les tests](docs/ACCOUNTS.md). Le parcours nécessite le serveur privé HTTPS sur la même origine. Les anciennes routes par clé sont conservées pour compatibilité et désactivées par défaut dans Compose, décrites dans [GARMIN-SERVICE.md](docs/GARMIN-SERVICE.md). Les plateformes sont simulées dans les tests : aucun import réel n'est revendiqué.
 
 ## Installation privée à la maison
 
