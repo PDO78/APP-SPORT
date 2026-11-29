@@ -1,7 +1,10 @@
 **
-!deploy/
-!deploy/private/
-!deploy/private/ocr/
-!deploy/private/ocr/*.py
-!deploy/private/ocr/*.json
-!deploy/private/ocr/requirements.txt
+!app.py
+!engine.py
+!schema.json
+!requirements.txt
+**/.env
+**/*.env
+**/data
+**/data/**
+**/node_modules

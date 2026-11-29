@@ -61,12 +61,14 @@ def prepare(folder, host, source):
 
 
 def main():
+    from prepare_build import prepare as prepare_build
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', default='192.168.1.110')
     parser.add_argument('--source-container', default='rowing-fit-merge')
     args = parser.parse_args()
     folder = Path(__file__).resolve().parent
     prepare(folder, args.host, args.source_container)
+    prepare_build(folder.parents[1])
     os.chdir(folder)
     run('docker', 'compose', 'config', '-q')
     run('docker', 'compose', 'build')

@@ -30,3 +30,7 @@ Le rythme de traitement sur l’ARM, les nouvelles photos et Safari iPhone physi
 Les tests sans Internet utilisent les modèles inclus dans l’image. RapidOCR est installé sans ses dépendances automatiques après installation explicite de celles-ci, avec OpenCV **headless** en remplacement de la variante graphique. Cela évite l’installation de bibliothèques GUI sur ce serveur sans écran. Le build de développement a utilisé le bundle CA du proxy cloud en secret BuildKit, sans désactiver TLS ni embarquer de certificat interne.
 
 Pas d’appel OpenAI, pas de coût API, pas d’activité créée ou supprimée dans Garmin. `tcx.js`, `fit.js` et `session.js` sont inchangés. Aucun déploiement sur TESLAMATE-PDO n’a été exécuté depuis le cloud ; la mise à jour doit être lancée dans le terminal de ce serveur. `main` et `gh-pages` restent inchangées.
+
+## Correction du build après installation
+
+Le journal de TESLAMATE-PDO a montré un échec `permission denied` lorsque le client Docker parcourait `deploy/private/data`, créé avec des permissions privées. Les builds utilisent maintenant des contextes de sources séparés (`build/web`, `build/ocr`, `build/vision`) préparés depuis une liste explicite, avec des exclusions Docker en complément. Les données et secrets ne sont ni déplacés ni rendus lisibles. Deux tests de régression couvrent les trois constructions avec des fichiers/dossiers privés inaccessibles et le refus d’un fichier inattendu dans un contexte généré.

@@ -2,8 +2,8 @@ name: app-sport-private
 services:
   web:
     build:
-      context: ../..
-      dockerfile: deploy/private/Dockerfile
+      context: ./build/web
+      dockerfile: ../../Dockerfile
     restart: unless-stopped
     environment:
       APP_SPORT_LAN_HOST: ${APP_SPORT_LAN_HOST:?Adresse privée requise}
@@ -39,8 +39,8 @@ services:
       - ALL
   vision:
     build:
-      context: ../..
-      dockerfile: deploy/private/ocr.Dockerfile
+      context: ./build/ocr
+      dockerfile: ../../ocr.Dockerfile
     restart: unless-stopped
     environment:
       APP_SPORT_API_KEY: ${APP_SPORT_API_KEY:?Clé personnelle requise}

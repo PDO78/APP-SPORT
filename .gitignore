@@ -24,3 +24,4 @@ deploy/private/data/
 deploy/private/app-sport-ca.crt
 deploy/private/.vision.env
 deploy/private/.vision-tmp-*
+deploy/private/build/

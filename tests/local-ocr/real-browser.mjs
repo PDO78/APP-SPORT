@@ -14,7 +14,8 @@ if(!photo||!video||!fs.existsSync(photo)||!fs.existsSync(video)){console.error('
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 const id='sport-ocr-real-'+process.pid,folder=fs.mkdtempSync(path.join(os.tmpdir(),id));let browser;
 try{
- docker('build','-f','deploy/private/Dockerfile','-t','app-sport-private:test','.');
+ execFileSync('python3',['deploy/private/prepare_build.py']);
+ docker('build','-f','deploy/private/Dockerfile','-t','app-sport-private:test','deploy/private/build/web');
  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
  const origin='https://127.0.0.1:'+port,key='test-only-private-key-not-a-garmin-password';
  docker('network','create',id);docker('network','create','--internal',id+'-offline');

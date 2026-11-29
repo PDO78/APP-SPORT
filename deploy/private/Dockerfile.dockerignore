@@ -1,6 +1,9 @@
 **
 !index.html
 !*.js
-!deploy/
-!deploy/private/
-!deploy/private/Caddyfile
+!Caddyfile
+**/.env
+**/*.env
+**/data
+**/data/**
+**/node_modules

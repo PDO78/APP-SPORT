@@ -55,6 +55,7 @@ Ne pas envoyer cette sortie dans le chat. Dans APP-SPORT, sélectionner Garmin, 
 Pour reprendre après préparation ou mettre à jour le code, depuis `deploy/private` :
 
 ```sh
+python3 prepare_build.py
 docker compose build
 docker compose run --rm --no-deps --user 0 --cap-add CHOWN --cap-add FOWNER --cap-add DAC_OVERRIDE --entrypoint python garmin -c "import os; from pathlib import Path; p=Path('/data'); os.chown(p,10001,10001); os.chmod(p,0o700); [(os.chown(x,10001,10001),os.chmod(x,0o700 if x.is_dir() else 0o600)) for x in p.rglob('*') if not x.is_symlink()]"
 docker compose up -d
@@ -75,6 +76,7 @@ Dans le terminal du serveur :
 ```sh
 cd "$HOME/APP-SPORT-private" &&
 git pull --ff-only &&
+python3 deploy/private/prepare_build.py &&
 cd deploy/private &&
 docker compose up -d --build
 ```
@@ -114,6 +116,7 @@ Pour une machine/utilisation où l’on souhaite explicitement cette option paya
 
 ```sh
 python3 configure_vision.py
+python3 prepare_build.py
 docker compose -f compose.yaml -f compose.openai.yaml up -d --build
 ```
 
@@ -132,3 +135,9 @@ npm run test:browser
 Le test navigateur réel nécessite les images Docker `app-sport-private-ocr:test` et l’ancienne photo de référence ; il ne simule aucune reconnaissance. Il utilise la vraie vidéo, un vrai serveur OCR, TLS et un réseau Docker interne. Le test avec réponse OpenAI simulée reste disponible dans `tests/private-deploy.mjs` pour le mode optionnel. Les exceptions TLS de Chromium dans les harness ne constituent pas une validation de confiance sur l’iPhone ; la vérification HTTPS avec la vraie CA est également exécutée.
 
 Voir [le rapport de validation locale](../../docs/LOCAL-OCR-VALIDATION.md). Aucun import réel Garmin ni appel payant n’a été effectué dans ces tests. Les secrets et médias privés ne sont pas committés.
+
+## Contextes de construction et permissions
+
+`prepare_build.py` crée des contextes séparés sous `deploy/private/build/` en copiant une liste explicite de fichiers publics. Les fichiers `.env`, les jetons et `deploy/private/data` restent en dehors de ces contextes. L’installateur initial prépare ces sources automatiquement ; après un `git pull`, lancer `python3 deploy/private/prepare_build.py` avant `docker compose up -d --build`. Aucun droit du dossier de données ne doit être ouvert pour résoudre un problème de build.
+
+Régression ajoutée : `python3 -m unittest discover -s tests -p private_context_test.py -v`. Le test verrouille des dossiers/fichiers privés, prépare puis construit les trois contextes et vérifie que seules les sources publiques sont transmises. Il vérifie aussi qu’un fichier inattendu dans un dossier généré n’est ni lu ni supprimé.

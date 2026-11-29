@@ -12,7 +12,8 @@ const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',stdio:['igno
 const id='sport-private-test-'+process.pid,folder=fs.mkdtempSync(path.join(os.tmpdir(),id));
 let browser;
 try{
- docker('build','-f','deploy/private/Dockerfile','-t','app-sport-private:test','.');
+ execFileSync('python3',['deploy/private/prepare_build.py']);
+ docker('build','-f','deploy/private/Dockerfile','-t','app-sport-private:test','deploy/private/build/web');
  const port=await new Promise(resolve=>{const server=net.createServer();server.listen(0,'127.0.0.1',()=>{const p=server.address().port;server.close(()=>resolve(p));});});
  const origin='https://127.0.0.1:'+port,key='test-only-not-a-real-service-key-1234567890';
  docker('network','create',id);

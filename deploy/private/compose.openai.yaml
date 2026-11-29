@@ -6,8 +6,8 @@ services:
   vision:
     networks: [default]
     build:
-      context: ../..
-      dockerfile: deploy/private/vision.Dockerfile
+      context: ./build/vision
+      dockerfile: ../../vision.Dockerfile
     env_file:
       - path: .vision.env
         required: true
