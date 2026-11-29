@@ -70,11 +70,11 @@ class LocalTests(unittest.TestCase):
     def test_white_label_fragment_is_excluded_without_erasing_digit_segments(self):
         import cv2
         import numpy as np
-        for text in ['2378','8097']:
-            with self.subTest(text=text):
+        for text,color in [('2378',(255,255,255)),('8097',(255,255,255)),('2378',(128,185,255)),('8097',(128,185,255))]:
+            with self.subTest(text=text,color=color):
                 screen=np.full((300,600,3),(0,0,220),dtype=np.uint8)
                 # Le cartouche déborde sous la limite .13 du profil.
-                screen[25:47,480:570]=255
+                screen[25:47,480:570]=color
                 mask=cv2.resize(segment_mask(text).astype(np.uint8),(139,52),interpolation=cv2.INTER_NEAREST).astype(bool)
                 screen[50:102,456:595][mask]=255
                 with patch.object(engine,'ocr',side_effect=list(engine.PROFILE)):

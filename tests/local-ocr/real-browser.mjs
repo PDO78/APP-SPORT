@@ -9,13 +9,14 @@ import net from 'node:net';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {chromium} from 'playwright';
-const photoSource=process.argv[2],video=process.argv[3],current=process.argv.includes('--img0205');let photo=photoSource;
+const photoSource=process.argv[2],video=process.argv[3],safari=process.argv.includes('--safari-jpeg'),current=safari||process.argv.includes('--img0205');let photo=photoSource;
 if(!photo||!video||!fs.existsSync(photo)||!fs.existsSync(video)){console.error('NON EXÉCUTÉ : fournir la photo de référence et la vraie vidéo.');process.exit(2);}
 const reference=current?{duration:'15:21',distance:'2312',energy:'126',stroke_count:'377',resistance:'6',pace:'0:00',cadence:'0',power:'0'}:{duration:'10:08',distance:'1449',energy:'78',stroke_count:'232',resistance:'6'};
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 const id='sport-ocr-real-'+process.pid,folder=fs.mkdtempSync(path.join(os.tmpdir(),id));let browser;
 try{
- if(current){
+ if(safari)assert.equal(crypto.createHash('sha256').update(fs.readFileSync(photoSource)).digest('hex'),'c3896d39b9ed3970601ba89bb41eb4280ad2596821fd62f91607fac1a1526eab','Le test attend le JPEG exact du diagnostic Safari');
+ if(current&&!safari){
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(photoSource)).digest('hex'),'dd73f5e9a5672f705815fb6f9719b2ea9ee3b6b06ef1c758086a8b35150847f6','Le test attend le HEIC original de IMG_0205.zip');
   photo=path.join(folder,'IMG_0205.png');execFileSync('heif-convert',[photoSource,photo],{stdio:'ignore'});
  }
@@ -53,9 +54,9 @@ try{
  assert(treadmill.readings.some(r=>r.quantity==='distance'&&r.value==='1.356'&&r.unit==='km'));
  assert(!treadmill.readings.some(r=>r.quantity==='heart_rate'&&r.aggregation==='average'&&r.value!==null));
  assert.equal(await page.locator('#minutes').inputValue(),'');assert.deepEqual(errors,[]);
- const report={photo_sha256:crypto.createHash('sha256').update(fs.readFileSync(photoSource)).digest('hex'),conversion:current?'HEIC original vers PNG via libheif, puis redimensionnement/JPEG par le vrai frontend. Safari physique non testé.':null,video_sha256:crypto.createHash('sha256').update(fs.readFileSync(video)).digest('hex'),rower,treadmill,limits:{memory:'512m',cpus:.75,network:'internal only'},scope:'Vrai OCR local. '+(current?'IMG_0205 original : toutes les valeurs attendues lues, aucune moyenne issue des zéros instantanés.':'Ancien JPEG du rameur.')+' Le libellé de 81 reste à confirmer, CALS ne prouve pas kcal.'};
- fs.mkdirSync('real-vision-results',{recursive:true});fs.writeFileSync('real-vision-results/'+(current?'local-ocr-img0205':'local-ocr')+'.json',JSON.stringify(report,null,2));
+ const report={photo_sha256:crypto.createHash('sha256').update(fs.readFileSync(photoSource)).digest('hex'),conversion:safari?'JPEG Safari réimporté dans le vrai frontend Chromium puis réencodé. Le rejeu sans réencodage est testé séparément par safari-diagnostic-real.py.':current?'HEIC original vers PNG via libheif, puis redimensionnement/JPEG par le vrai frontend. Safari physique non testé.':null,video_sha256:crypto.createHash('sha256').update(fs.readFileSync(video)).digest('hex'),rower,treadmill,limits:{memory:'512m',cpus:.75,network:'internal only'},scope:'Vrai OCR local. '+(current?'IMG_0205 : toutes les valeurs attendues lues, aucune moyenne issue des zéros instantanés.':'Ancien JPEG du rameur.')+' Le libellé de 81 reste à confirmer, CALS ne prouve pas kcal.'};
+ fs.mkdirSync('real-vision-results',{recursive:true});fs.writeFileSync('real-vision-results/'+(safari?'local-ocr-safari-browser':current?'local-ocr-img0205':'local-ocr')+'.json',JSON.stringify(report,null,2));
  assert.equal(docker('inspect','--format','{{.State.OOMKilled}}',id+'-ocr'),'false');
- console.log('PASS OCR réel local : '+(current?'IMG_0205 original (HEIC converti sans modification des chiffres), toutes les valeurs attendues, 2312 m dans le formulaire et le TCX':'ancienne photo rameur')+', vraie vidéo tapis, quatre valeurs retrouvées, JSON avant formulaire, TCX. Aucun accès Internet ni API. Limite restante : libellé de 81 et unité de CALS non confirmés.');
+ console.log('PASS OCR réel local : '+(safari?'JPEG Safari réimporté via le frontend, toutes les valeurs attendues, 2312 m dans le formulaire et le TCX':current?'IMG_0205 original (HEIC converti sans modification des chiffres), toutes les valeurs attendues, 2312 m dans le formulaire et le TCX':'ancienne photo rameur')+', vraie vidéo tapis, quatre valeurs retrouvées, JSON avant formulaire, TCX. Aucun accès Internet ni API. Limite restante : libellé de 81 et unité de CALS non confirmés.');
 }catch(error){try{console.error(docker('logs',id+'-ocr','--tail','20'));}catch{}throw error;}
 finally{await browser?.close();for(const name of [id+'-web',id+'-ocr'])try{docker('rm','-f',name);}catch{}for(const network of [id,id+'-offline'])try{docker('network','rm',network);}catch{}fs.rmSync(folder,{recursive:true,force:true});}

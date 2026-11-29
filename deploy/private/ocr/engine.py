@@ -154,7 +154,11 @@ def rower(image,image_id):
         if area>image.shape[0]*image.shape[1]*.025 and 1.4<w/h<3.2 and area/(w*h)>.2 and w>70 and h>35:candidates.append((area,x,y,w,h))
     if not candidates:return None
     _,x,y,w,h=max(candidates);screen=image[y:y+h,x:x+w]
-    white=(screen.min(axis=2)>145)&(screen.min(axis=2)>screen.max(axis=2)*.65)
+    # Le cartouche est clair mais peut être bleuté après le décodage HEIC
+    # de Safari. Un seuil de gris neutre le fragmentait et perdait son bas.
+    # Cette tolérance sert uniquement à délimiter le cartouche : les chiffres
+    # gardent leur masque strict et leur validation indépendante.
+    white=(screen.max(axis=2)>145)&(screen.min(axis=2)>screen.max(axis=2)*.45)
     _,_,label_components,_=cv2.connectedComponentsWithStats(white.astype(np.uint8),8)
     labels={};bottoms={}
     for name,(label_box,_,*rest) in PROFILE.items():

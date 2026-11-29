@@ -139,6 +139,8 @@ python3 -m unittest discover -s tests -p private_setup_test.py -v
 python3 -m unittest discover -s tests/local-ocr -v
 node tests/local-ocr/real-browser.mjs /chemin/ancienne-photo.jpg /chemin/IMG_0204.mp4
 node tests/local-ocr/real-browser.mjs /chemin/IMG_0205.HEIC /chemin/IMG_0204.mp4 --img0205
+python3 tests/local-ocr/safari-diagnostic-real.py /chemin/APP-SPORT-diagnostic.zip
+node tests/local-ocr/real-browser.mjs /chemin/image-1.jpg /chemin/IMG_0204.mp4 --safari-jpeg
 npm test
 npm run test:browser
 ```
@@ -146,6 +148,8 @@ npm run test:browser
 Le test navigateur réel nécessite les images Docker `app-sport-private-ocr:test` et les médias de référence ; il ne simule aucune reconnaissance. Il utilise la vraie vidéo, un vrai serveur OCR, TLS et un réseau Docker interne. L'option `--img0205` vérifie le SHA-256 du HEIC original extrait du ZIP, puis le décode en PNG avec `heif-convert` (outil nécessaire sur la machine de test uniquement) pour Chromium. Le vrai frontend redimensionne ce PNG et le transmet en JPEG au serveur. Cela ne valide pas le décodeur HEIC natif de Safari sur un téléphone physique. Sans cette option, la référence est l'ancienne photo. Le test avec réponse OpenAI simulée reste disponible dans `tests/private-deploy.mjs` pour le mode optionnel. Les exceptions TLS de Chromium dans les harness ne constituent pas une validation de confiance sur l’iPhone ; la vérification HTTPS avec la vraie CA est également exécutée.
 
 Voir [le rapport de validation locale](../../docs/LOCAL-OCR-VALIDATION.md). Aucun import réel Garmin ni appel payant n’a été effectué dans ces tests. Les secrets et médias privés ne sont pas committés.
+
+Le rejeu Python du diagnostic utilise les octets exacts du JPEG Safari et la vraie API/OCR, avec vérification des empreintes, du formulaire et du TCX. Il nécessite les dépendances Python OCR et TestClient dans l'environnement de test. L'option navigateur `--safari-jpeg` attend `image-1.jpg` extrait de ce ZIP : elle le réimporte dans le frontend Chromium, donc le réencode normalement. Ces deux essais distinguent le rejeu exact de l'entrée serveur et le parcours d'import via le navigateur ; ils ne simulent aucune réponse OCR.
 
 ## Contextes de construction et permissions
 
