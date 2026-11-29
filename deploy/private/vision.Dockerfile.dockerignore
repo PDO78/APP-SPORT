@@ -1,0 +1,11 @@
+**
+!vision-contract.js
+!backend/
+!backend/src/
+!backend/src/*.mjs
+!deploy/
+!deploy/private/
+!deploy/private/vision.mjs
+!deploy/private/vision-runtime/
+!deploy/private/vision-runtime/package.json
+!deploy/private/vision-runtime/package-lock.json

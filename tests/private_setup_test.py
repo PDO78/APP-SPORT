@@ -10,9 +10,31 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location('private_setup', Path(__file__).resolve().parents[1] / 'deploy/private/setup.py')
 setup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(setup)
+vision_spec = importlib.util.spec_from_file_location('vision_configuration', Path(__file__).resolve().parents[1] / 'deploy/private/configure_vision.py')
+vision = importlib.util.module_from_spec(vision_spec)
+vision_spec.loader.exec_module(vision)
 
 
 class SetupTests(unittest.TestCase):
+    def test_vision_configuration_hashes_password_and_keeps_file_private(self):
+        import base64
+        import hashlib
+        password = 'test-only-phrase-for-vision'
+        result = vision.configuration('pdo', password, 'sk-test-only-not-an-actual-key')
+        user = json.loads(result['AUTH_USERS_JSON'])['users'][0]
+        raw = lambda value: base64.urlsafe_b64decode(value+'='*((4-len(value)%4)%4))
+        self.assertEqual(raw(user['hash']), hashlib.pbkdf2_hmac('sha256', password.encode(), raw(user['salt']), 100000))
+        self.assertNotIn(password, json.dumps(result))
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / '.vision.env'
+            vision.save(target, result)
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn(password, target.read_text())
+
+    def test_vision_rejects_invalid_key_password_and_username(self):
+        for args in [('pdo', 'short', 'sk-test-only-long-fake-key'), ('pdo', 'long-test-password', 'invalid'), ('../pdo', 'long-test-password', 'sk-test-only-long-fake-key')]:
+            with self.assertRaises(ValueError):
+                vision.configuration(*args)
     def test_private_addresses_only(self):
         for ip in ['192.168.1.110', '10.0.0.2', '172.16.0.4']:
             self.assertEqual(setup.validate_host(ip), ip)

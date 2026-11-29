@@ -22,3 +22,5 @@ garmin-service/.secrets/
 deploy/private/.env
 deploy/private/data/
 deploy/private/app-sport-ca.crt
+deploy/private/.vision.env
+deploy/private/.vision-tmp-*

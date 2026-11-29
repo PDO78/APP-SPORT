@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     environment:
       APP_SPORT_LAN_HOST: ${APP_SPORT_LAN_HOST:?Adresse privée requise}
-      NO_PROXY: garmin
+      NO_PROXY: garmin,vision
     ports:
       - "${APP_SPORT_LAN_HOST}:8443:8443"
     volumes:
@@ -15,6 +15,7 @@ services:
       - caddy-config:/config
     depends_on:
       - garmin
+      - vision
     security_opt:
       - no-new-privileges:true
   garmin:
@@ -34,6 +35,26 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+  vision:
+    build:
+      context: ../..
+      dockerfile: deploy/private/vision.Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .vision.env
+        required: false
+    environment:
+      ALLOWED_ORIGINS: https://${APP_SPORT_LAN_HOST}:8443
+    volumes:
+      - vision-data:/data
+    tmpfs:
+      - /tmp:mode=1777,size=128m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 volumes:
   caddy-data:
   caddy-config:
+  vision-data:

@@ -62,7 +62,40 @@ docker compose up -d
 
 Pour arrêter **uniquement cette nouvelle application** : `docker compose down`. Ne pas ajouter `-v` : les volumes Caddy conservent la même autorité de confiance. Sauvegarder le nouveau dossier de données et les volumes Caddy dans votre espace privé.
 
-**Reconnaissance OpenAI :** ce déploiement rend l’interface et la passerelle Garmin accessibles en privé. Il ne configure pas à lui seul la clé OpenAI ni le backend IA. `vision-config.js` conserve sa configuration actuelle ; si elle est vide, l’analyse IA reste explicitement indisponible et la saisie manuelle fonctionne. Le backend IA devra autoriser l’origine privée exacte s’il est configuré séparément. Aucun test réel OpenAI ou import Garmin n’est revendiqué ici.
+## Activer l’analyse des photos et vidéos
+
+Le service `vision` exécute **le Worker existant** avec workerd via Miniflare, dans un conteneur personnel privé. Il conserve l’authentification APP-SPORT, le contrat JSON, le prompt, les quotas SQLite persistants, le contrôle de taille des images et les délais d’expiration du backend Cloudflare. Ce n’est pas un déploiement sur l’infrastructure Cloudflare ni une recommandation de service public multiutilisateur. Aucun port du service IA n’est publié ; Caddy relaie uniquement les routes nécessaires. Le proxy remplace l’en-tête d’adresse client pour les limites de connexion.
+
+Sur le serveur, depuis la racine du dépôt :
+
+```sh
+git pull --ff-only
+python3 deploy/private/configure_vision.py
+cd deploy/private
+docker compose up -d --build
+```
+
+Le script demande, **dans ce terminal privé uniquement** :
+
+1. Un identifiant APP-SPORT IA (`pdo` par défaut).
+2. Une phrase secrète d’au moins 12 caractères et sa confirmation. Ce n’est pas le mot de passe Garmin ; la phrase choisie sera utilisée dans le formulaire de reconnaissance.
+3. Une clé OpenAI à saisir sans affichage, créée sur https://platform.openai.com/api-keys. Le compte API doit avoir du crédit/budget disponible ; un abonnement ChatGPT ne fournit pas automatiquement ce crédit API.
+
+Le script conserve le mot de passe uniquement sous forme PBKDF2 salée et écrit la clé OpenAI dans `.vision.env` (permissions 600, fichier ignoré par Git). Il n’affiche jamais la clé et ne fait aucun appel payant. Ne pas partager le fichier, sa sortie d’inspection Docker ou une capture de saisie. Reconfigurer puis redémarrer `vision` révoque les anciennes sessions IA. Le serveur doit pouvoir accéder à `api.openai.com:443` en sortie.
+
+Le modèle par défaut est `gpt-4.1`, avec Responses API, images en détail élevé et JSON Schema strict. Aucune valeur attendue de vos séances n’est envoyée au modèle. Les limites par défaut sont 3 analyses/minute, 20/jour et 60 images/jour par utilisateur, 12 images/analyse ; les erreurs fournisseur consomment aussi la réservation pour limiter les dépenses. Les compteurs sont conservés dans le volume `vision-data` : ne pas le supprimer avec `down -v`.
+
+Vérifier la présence de configuration, **sans déclencher d’analyse ni afficher de secret** :
+
+```sh
+curl --cacert app-sport-ca.crt https://192.168.1.110:8443/vision-health
+```
+
+`configured:true` confirme la présence des paramètres, pas encore la validité de la clé, du budget ou d’une lecture de photo. Si aucun fichier `.vision.env` n’a été créé, le service démarre mais retourne une erreur de configuration à l’analyse.
+
+Sur l’iPhone, recharger Safari (aucune réinstallation du certificat n’est nécessaire : le volume Caddy est conservé). Dans « Reconnaissance IA », se connecter avec l’identifiant et la phrase APP-SPORT choisis, cocher le consentement, puis choisir une photo ou vidéo. La clé OpenAI ne doit jamais être saisie dans le navigateur. La vidéo est découpée localement et toutes les images retenues partent dans **une seule demande**. Le JSON est affiché avant reprise du formulaire ; corriger les valeurs et confirmer avant tout export ou envoi Garmin. Une analyse ne crée aucune activité Garmin.
+
+Les appels réels sont payants selon la tarification OpenAI. Les images quittent le réseau domestique pour être traitées par OpenAI ; la machine reste inaccessible depuis Internet. L’installation transmet `store:false` et ne journalise pas les images ni leurs résultats. Les valeurs absentes restent nulles, les moyennes restent séparées des instantanées. Un échec ou une réponse invalide ne remplit pas le formulaire.
 
 ## Tests automatisés
 
@@ -73,4 +106,6 @@ node tests/private-deploy.mjs
 
 Le test Docker nécessite l’image de la passerelle `app-sport-garmin:test` construite depuis `garmin-service/`. Il construit Caddy, crée un réseau et deux conteneurs temporaires, vérifie le certificat avec sa vraie CA, le proxy, les erreurs d’authentification et l’absence d’exposition des secrets. Il teste la navigation mobile et la connexion au service dans Chromium (exception TLS de test pour le parcours UI seulement : la confiance OS n’est pas testée). Tous ses conteneurs/réseaux temporaires sont supprimés à la fin. Il n’appelle pas Garmin.
 
-Vérifications exécutées le 29 novembre 2026 : **4 tests de préparation réussis**, image Caddy construite, test Docker/TLS et parcours mobile réussis. Les mots de passe avec dollars, guillemets, antislash final et retour à la ligne ont été vérifiés dans le vrai environnement d’un conteneur Compose. Le service privé utilise des identifiants fictifs dans ces essais, aucun appel Garmin n’est effectué. Le certificat doit encore être installé et testé sur les appareils physiques. Aucun déploiement sur TESLAMATE-PDO n’a été effectué depuis l’environnement cloud.
+Vérifications exécutées le 29 novembre 2026 : **6 tests de préparation réussis**, image Caddy construite, test Docker/TLS et parcours mobile réussis. Les mots de passe avec dollars, guillemets, antislash final et retour à la ligne ont été vérifiés dans le vrai environnement d’un conteneur Compose. Le service privé utilise des identifiants fictifs dans ces essais, aucun appel Garmin n’est effectué. Le certificat doit encore être installé et testé sur les appareils physiques. Aucun déploiement sur TESLAMATE-PDO n’a été effectué depuis l’environnement cloud.
+
+Validation de cette extension : le test Docker utilise les vrais conteneurs HTTPS, Python et workerd ; OpenAI est simulé pour vérifier l’envoi groupé de deux images et la revue avant formulaire sans dépense. Les tests existants de vidéo/navigation/TCX sont conservés. Le montage de la CA interne du proxy cloud a été utilisé uniquement pendant le build de test (secret BuildKit), sans désactiver TLS ni ajouter de certificat au dépôt. Les fichiers réels du rameur et du tapis n’ont pas été reconnus via une vraie clé OpenAI dans cet environnement : cette validation reste à effectuer sur le serveur privé après configuration.

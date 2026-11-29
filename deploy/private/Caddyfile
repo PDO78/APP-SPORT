@@ -8,6 +8,22 @@ https://{$APP_SPORT_LAN_HOST}:8443 {
     tls internal
     header X-Content-Type-Options nosniff
 
+    @vision path /v1/session /v1/analyze
+    handle @vision {
+        reverse_proxy vision:8787 {
+            header_up CF-Connecting-IP {remote_host}
+        }
+    }
+    handle /vision-health {
+        rewrite * /health
+        reverse_proxy vision:8787
+    }
+    handle /vision-config.js {
+        header Content-Type application/javascript
+        header Cache-Control no-store
+        respond "window.APP_SPORT_VISION_CONFIG={backendURL:window.location.origin};" 200
+    }
+
     handle /v1/* {
         reverse_proxy garmin:8766
     }

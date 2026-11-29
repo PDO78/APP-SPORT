@@ -33,4 +33,4 @@ Voir [la configuration et les tests de la passerelle](docs/GARMIN-SERVICE.md). A
 
 ## Installation privée à la maison
 
-Le déploiement [deploy/private](deploy/private/README.md) héberge l’interface et la passerelle sous une même origine HTTPS locale, sans ouvrir de port de box ni exposer l’API Python sur l’hôte. Son installateur copie la configuration Garmin du conteneur existant sans l’afficher et utilise des jetons séparés. Un certificat de confiance local doit être installé sur le téléphone. Ce déploiement ne configure pas à lui seul le backend OpenAI.
+Le déploiement [deploy/private](deploy/private/README.md) héberge l’interface et la passerelle sous une même origine HTTPS locale, sans ouvrir de port de box ni exposer l’API Python sur l’hôte. Son installateur copie la configuration Garmin du conteneur existant sans l’afficher et utilise des jetons séparés. Un certificat de confiance local doit être installé sur le téléphone. Le Worker IA peut désormais fonctionner dans un troisième conteneur privé : `deploy/private/configure_vision.py` permet de renseigner la clé OpenAI côté serveur et un compte APP-SPORT IA. Voir la procédure du déploiement privé.
