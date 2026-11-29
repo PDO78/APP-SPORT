@@ -14,7 +14,7 @@ PATTERNS = dict(zip(['1111110','0110000','1101101','1111001','0110011','1011011'
 BOXES = [(.25,.02,.75,.15),(.68,.17,.98,.43),(.68,.58,.98,.83),(.20,.87,.75,.99),(.02,.58,.30,.83),(.02,.17,.30,.43),(.20,.43,.75,.58)]
 PROFILE = {
  'TIME': ((.575,.045,.675,.13),(.54,.13,.755,.35),'duration','mm:ss','cumulative'),
- 'METERS': ((.80,.045,.955,.13),(.78,.13,.995,.35),'distance','m','cumulative'),
+ 'METERS': ((.80,.045,.955,.13),(.75,.13,.995,.35),'distance','m','cumulative'),
  'STROKES': ((.795,.375,.965,.46),(.79,.45,.995,.675),'stroke_count','count','cumulative'),
  'CALORIES': ((.79,.69,.97,.775),(.84,.775,.995,.985),'energy','kcal','cumulative'),
  'LEVEL': ((.045,.345,.16,.435),(.08,.43,.18,.66),'resistance','level','setting'),
@@ -36,12 +36,12 @@ def runs(values):
     return list(zip(np.where(edges==1)[0],np.where(edges==-1)[0]))
 
 
-def attempt(mask,shear,style="lcd"):
+def attempt(mask,shear,style="lcd",column_fraction=.08):
     height,width=mask.shape
     out=np.zeros((height,width+int(np.ceil(height*shear))+1),dtype=bool)
     for y in range(height):
         shift=round(y*shear);out[y,shift:shift+width]=mask[y]
-    columns=runs(out.sum(axis=0)>=max(2,height*.08))
+    columns=runs(out.sum(axis=0)>=max(2,height*column_fraction))
     if not 1<=len(columns)<=10:return None
     glyphs=[]
     for x0,x1 in columns:
@@ -75,7 +75,7 @@ def attempt(mask,shear,style="lcd"):
     return result
 
 
-def digits(mask,style="lcd"):
+def digits(mask,style="lcd",column_fraction=.08):
     # Deux géométries doivent donner exactement la même lecture. Toute
     # lecture concurrente est refusée ; aucun segment manquant n'est complété.
     rows=runs(mask.any(axis=1));height=mask.shape[0]
@@ -84,11 +84,21 @@ def digits(mask,style="lcd"):
         if rows[-1][1]>=height-1 and rows[-1][1]-rows[-1][0]<=height*.06 and rows[-1][0]-rows[-2][1]>=2:mask[rows[-1][0]:]=False
     readings={}
     for shear in [.05,.075,.1,.125]:
-        text=attempt(mask,shear,style)
+        text=attempt(mask,shear,style,column_fraction)
         if text is not None:readings[text]=readings.get(text,0)+1
     if len(readings)!=1:return None
     value,count=next(iter(readings.items()))
     return value if count>=2 else None
+
+
+def meters(screen,box):
+    # Le premier chiffre peut commencer à gauche du cartouche METERS.
+    # Garder les segments horizontaux fins : les supprimer peut transformer
+    # un 7 en 1. Un chiffre coupé au bord n'est jamais accepté comme complet.
+    mask=foreground(crop(screen,box))
+    threshold=max(2,mask.shape[0]*.025)
+    if mask[:,:2].sum(axis=0).max()>=threshold or mask[:,-2:].sum(axis=0).max()>=threshold:return None
+    return digits(mask,column_fraction=.025)
 
 
 def ocr(image,timeout=3):
@@ -143,7 +153,7 @@ def rower(image,image_id):
     result=[]
     for name,(_,box,quantity,unit,aggregation) in PROFILE.items():
         if labels[name]:
-            value=digits(foreground(crop(screen,box)))
+            value=meters(screen,box) if quantity=='distance' else digits(foreground(crop(screen,box)))
             if value and quantity in ('duration','pace') and not re.fullmatch(r'\d{1,3}:[0-5]\d',value):value=None
             if value and quantity not in ('duration','pace') and not value.isdigit():value=None
             result.append(reading(quantity,value,unit,aggregation,name,image_id))
@@ -253,6 +263,7 @@ def analyze(images,equipment,deadline=150):
         prior=merged[key];prior['source_image_ids']=list(dict.fromkeys(prior['source_image_ids']+item['source_image_ids']))
         if prior['value']!=item['value'] or prior['unit']!=item['unit']:prior.update(value=None,status='conflicting',confidence='low')
     result['readings']=list(merged.values())
+    if equipment=='rameur' and not any(item['quantity']=='distance' and item['status']=='readable' for item in result['readings']):result['warnings'].append('Distance METERS non reconnue : aucun total de distance ne sera renseigné automatiquement. Vérifier que tous les chiffres du compteur sont visibles et nets.')
     if any(item['unit']=='unknown' for item in result['readings']):result['warnings'].append('Une unité reste non confirmée : vérifier le champ correspondant avant export.')
     if result['unclassified_readings']:result['warnings'].append('Des chiffres sont lisibles sans libellé confirmé. Ils ne sont pas affectés automatiquement.')
     if not result['readings']:result['warnings'].append('Aucun chiffre avec libellé confirmé. Compléter la séance manuellement.')

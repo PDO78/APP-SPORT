@@ -22,17 +22,56 @@ spec=importlib.util.spec_from_file_location('ocr_api',ROOT/'deploy/private/ocr/a
 api=importlib.util.module_from_spec(spec);spec.loader.exec_module(api)
 
 
+def segment_mask(text):
+    """Écran synthétique uniquement : aucune photo de l'utilisateur modifiée."""
+    import numpy as np
+    pieces={0:'abcdef',1:'bc',2:'abdeg',3:'abcdg',4:'bcfg',5:'acdfg',6:'acdefg',7:'abc',8:'abcdefg',9:'abcdfg'}
+    rectangles={'a':(8,4,24,7),'b':(29,12,7,21),'c':(29,42,7,21),'d':(8,65,24,7),'e':(3,42,7,21),'f':(3,12,7,21),'g':(8,34,24,7)}
+    mask=np.zeros((80,len(text)*44+10),dtype=bool)
+    for index,char in enumerate(text):
+        for segment in pieces[int(char)]:
+            x,y,w,h=rectangles[segment];mask[y:y+h,5+index*44+x:5+index*44+x+w]=True
+    return mask
+
+
 class LocalTests(unittest.TestCase):
     def test_segments_read_unmemorized_numbers(self):
-        import numpy as np
-        pieces={0:'abcdef',1:'bc',2:'abdeg',3:'abcdg',4:'bcfg',5:'acdfg',6:'acdefg',7:'abc',8:'abcdefg',9:'abcdfg'}
-        rectangles={'a':(8,4,24,7),'b':(29,12,7,21),'c':(29,42,7,21),'d':(8,65,24,7),'e':(3,42,7,21),'f':(3,12,7,21),'g':(8,34,24,7)}
         for text in list('0123456789')+['237','1964','580']:
-            mask=np.zeros((80,len(text)*44+10),dtype=bool)
-            for index,char in enumerate(text):
-                for segment in pieces[int(char)]:
-                    x,y,w,h=rectangles[segment];mask[y:y+h,5+index*44+x:5+index*44+x+w]=True
-            self.assertEqual(engine.digits(mask),text,text)
+            self.assertEqual(engine.digits(segment_mask(text)),text,text)
+
+    def test_meters_reads_left_shifted_numbers_and_thin_top_segments(self):
+        import cv2
+        import numpy as np
+        # Le cadrage historique à .78 coupe le premier chiffre de ces
+        # compteurs. Les nombres sont arbitraires, pas ceux de la séance.
+        for text in ['2378','1964','5806','8097','9147','1230']:
+            with self.subTest(text=text):
+                screen=np.full((300,600,3),(0,0,220),dtype=np.uint8)
+                mask=cv2.resize(segment_mask(text).astype(np.uint8),(139,62),interpolation=cv2.INTER_NEAREST).astype(bool)
+                screen[42:104,456:595][mask]=255
+                # Le détecteur de l'écran et le lecteur numérique sont réels ;
+                # seuls les petits libellés sont fournis par la fixture.
+                with patch.object(engine,'ocr',side_effect=list(engine.PROFILE)):
+                    result=engine.rower(screen,'synthetic')
+                item=next(r for r in result['readings'] if r['quantity']=='distance')
+                self.assertEqual((item['value'],item['unit'],item['aggregation']),(text,'m','cumulative'))
+
+    def test_meters_rejects_clipped_digit_instead_of_reading_its_remainder(self):
+        import cv2
+        import numpy as np
+        screen=np.full((300,600,3),(0,0,220),dtype=np.uint8)
+        mask=cv2.resize(segment_mask('8097').astype(np.uint8),(139,62),interpolation=cv2.INTER_NEAREST).astype(bool)
+        screen[42:104,456:595][mask]=255
+        # Un 8 tronqué peut ressembler à un 3. Le bord doit être vérifié
+        # avant la lecture, même si les géométries s'accordent sur le 3.
+        self.assertIsNone(engine.meters(screen,(.78,.13,.995,.35)))
+
+    def test_missing_rower_distance_remains_blank_and_explicit(self):
+        raw=base64.b64decode(self.image['data_url'].split(',')[1])
+        with patch.object(engine,'rower',return_value={'readings':[engine.reading('distance',None,'m','cumulative','METERS','img-1')],'machine_state':'unknown'}):
+            result=engine.analyze([('img-1',raw)],'rameur')
+        self.assertIsNone(result['readings'][0]['value'])
+        self.assertTrue(any('Distance METERS non reconnue' in warning for warning in result['warnings']))
 
     def test_conflicting_measurements_never_choose_the_largest(self):
         first=engine.reading('distance','237','m','cumulative','METERS','img-1')

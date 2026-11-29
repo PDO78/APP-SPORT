@@ -6,7 +6,7 @@
 |---|---|
 | `npm test` | 55 tests réussis, exports et protocole conservés. |
 | `npm run test:browser` | Navigation, traitement vidéo, revue avant formulaire et TCX réussis avec réponse IA simulée ; cette ligne seule ne prouve aucune lecture réelle. |
-| Tests Python locaux | 13 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites et exclusion des analyses concurrentes. |
+| Tests Python locaux | 16 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites, exclusion des analyses concurrentes et régressions du compteur METERS. |
 | Ancien JPEG réel du rameur | Lecture réelle des 5 totaux/réglages et de PAUSE, sans moyenne inventée. Le fichier porte **10:08, 1449 m, 78 calories, 232 coups, niveau 6**. Cadence et puissance nulles reconnues comme instantanées. |
 | Vraie vidéo `IMG_0204(2).mp4` | Vrai décodage navigateur, extraction automatique puis vrai OCR de toutes les images retenues. Nombres **138, 81, 15:19, 1.356** retrouvés. CALS, TIME et KM reconnus ; le libellé de 81 reste non confirmé. |
 | Docker/HTTPS/navigateur mobile | Vrai serveur OCR, réseau interne sans accès Internet, limite 512 Mo sans swap / 0,75 cœur / 64 tâches, revue avant formulaire, moyennes laissées vides et TCX téléchargé. Aucun fournisseur simulé dans ce parcours. Aucun arrêt pour dépassement mémoire observé. |
@@ -42,3 +42,9 @@ Ajout : cookie local Secure/HttpOnly/SameSite Strict de sept jours, accès court
 Le test `tests/local-ocr/automatic-browser.mjs` utilise le vrai serveur d’authentification, un proxy HTTPS et une réponse OCR **simulée**. Il vérifie 2312 m dans le formulaire et le TCX, l’absence du placeholder 5 km, l’analyse automatique, le remplacement des images, le renouvellement d’accès, la connexion après rechargement sans ressaisie, les attributs du cookie et la déconnexion. Les tests Python vérifient aussi expiration, falsification, séparation des cookies/appels API et rotation de clé. Ce test d’interface ne prouve pas la lecture de la photo actuelle IMG_0205, toujours indisponible comme fichier dans cet environnement.
 
 Le parcours Docker avec médias réels a été adapté à l’analyse automatique et à la reconnexion après rechargement. Les limites de lecture décrites plus haut restent applicables. Aucun export ni import n’est lancé à la prise de photo.
+
+## Lecture du compteur METERS
+
+Le cadrage numérique du profil rameur commençait à 78 % de la largeur de l'écran. Il pouvait couper le premier chiffre si le nombre commençait un peu plus à gauche. La zone commence maintenant à 75 %, dans l'espace séparant TIME et METERS. Le lecteur de distance conserve les segments horizontaux fins et refuse un nombre dont les segments touchent les bords latéraux de la zone. Une distance non reconnue produit un message explicite et reste vide ; aucune valeur de repli n'est ajoutée.
+
+La régression est reproduite avec des compteurs **synthétiques** portant six nombres arbitraires : le vrai détecteur d'écran et le vrai lecteur numérique sont utilisés, seuls les libellés sont simulés. Un test distinct refuse un 8 coupé pouvant ressembler à un 3. Ces tests ne prouvent pas la lecture du fichier IMG_0205.jpeg à 2312 m, qui doit toujours être transmis comme fichier pour valider la séance concernée.
