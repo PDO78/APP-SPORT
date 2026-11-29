@@ -21,7 +21,7 @@ https://{$APP_SPORT_LAN_HOST}:8443 {
     handle /vision-config.js {
         header Content-Type application/javascript
         header Cache-Control no-store
-        respond "window.APP_SPORT_VISION_CONFIG={backendURL:window.location.origin};" 200
+        respond "window.APP_SPORT_VISION_CONFIG={backendURL:window.location.origin,engine:'{$APP_SPORT_RECOGNITION_ENGINE:local}'};" 200
     }
 
     handle /v1/* {

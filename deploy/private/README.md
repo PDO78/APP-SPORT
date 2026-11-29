@@ -62,50 +62,73 @@ docker compose up -d
 
 Pour arrêter **uniquement cette nouvelle application** : `docker compose down`. Ne pas ajouter `-v` : les volumes Caddy conservent la même autorité de confiance. Sauvegarder le nouveau dossier de données et les volumes Caddy dans votre espace privé.
 
-## Activer l’analyse des photos et vidéos
+## Reconnaissance locale gratuite — serveur ARM 2 Go
 
-Le service `vision` exécute **le Worker existant** avec workerd via Miniflare, dans un conteneur personnel privé. Il conserve l’authentification APP-SPORT, le contrat JSON, le prompt, les quotas SQLite persistants, le contrôle de taille des images et les délais d’expiration du backend Cloudflare. Ce n’est pas un déploiement sur l’infrastructure Cloudflare ni une recommandation de service public multiutilisateur. Aucun port du service IA n’est publié ; Caddy relaie uniquement les routes nécessaires. Le proxy remplace l’en-tête d’adresse client pour les limites de connexion.
+Le déploiement par défaut utilise désormais un moteur local : lecture géométrique des chiffres à sept segments, Tesseract natif pour les libellés du profil rameur et modèle OCR mobile ONNX (RapidOCR) pour les écrans défilants du tapis. Le framework PaddlePaddle n’est pas installé. Les modèles sont inclus dans l’image Docker ; aucune image ne quitte la maison et aucune clé OpenAI n’est requise.
 
-Sur le serveur, depuis la racine du dépôt :
+Le conteneur OCR est placé sur un réseau Docker interne **sans accès Internet**. Seul Caddy fait le lien avec le navigateur. Ses limites sont 512 Mo sans swap supplémentaire, 0,75 cœur, 64 processus/threads maximum, une seule analyse à la fois, des bibliothèques réglées sur un thread et un délai de 150 secondes. La vidéo reste découpée automatiquement sur le téléphone ; les images sont traitées séquentiellement dans une seule demande serveur. L’export et l’envoi Garmin ne sont jamais déclenchés par la reconnaissance.
+
+### Mise à jour depuis l’installation existante
+
+Dans le terminal du serveur :
 
 ```sh
-git pull --ff-only
-python3 deploy/private/configure_vision.py
-cd deploy/private
+cd "$HOME/APP-SPORT-private" &&
+git pull --ff-only &&
+cd deploy/private &&
 docker compose up -d --build
 ```
 
-Le script demande, **dans ce terminal privé uniquement** :
+Aucun script OpenAI n’est nécessaire. Conserver les volumes existants : le certificat reste valide et les jetons Garmin ne sont pas remplacés. Recharger ensuite Safari à `https://192.168.1.110:8443`.
 
-1. Un identifiant APP-SPORT IA (`pdo` par défaut).
-2. Une phrase secrète d’au moins 12 caractères et sa confirmation. Ce n’est pas le mot de passe Garmin ; la phrase choisie sera utilisée dans le formulaire de reconnaissance.
-3. Une clé OpenAI à saisir sans affichage, créée sur https://platform.openai.com/api-keys. Le compte API doit avoir du crédit/budget disponible ; un abonnement ChatGPT ne fournit pas automatiquement ce crédit API.
+Dans **Reconnaissance locale gratuite**, utiliser l’identifiant **pdo** et **la clé APP-SPORT du service personnel**, identique à celle de l’envoi Garmin. Ce n’est ni le mot de passe SSH, ni celui de Garmin, ni une clé OpenAI. Pour l’afficher uniquement sur le terminal privé, depuis `deploy/private` :
 
-Le script conserve le mot de passe uniquement sous forme PBKDF2 salée et écrit la clé OpenAI dans `.vision.env` (permissions 600, fichier ignoré par Git). Il n’affiche jamais la clé et ne fait aucun appel payant. Ne pas partager le fichier, sa sortie d’inspection Docker ou une capture de saisie. Reconfigurer puis redémarrer `vision` révoque les anciennes sessions IA. Le serveur doit pouvoir accéder à `api.openai.com:443` en sortie.
+```sh
+python3 -c 'import json; from pathlib import Path; print(next(json.loads(l.split("=",1)[1]) for l in Path(".env").read_text().splitlines() if l.startswith("APP_SPORT_API_KEY=")))'
+```
 
-Le modèle par défaut est `gpt-4.1`, avec Responses API, images en détail élevé et JSON Schema strict. Aucune valeur attendue de vos séances n’est envoyée au modèle. Les limites par défaut sont 3 analyses/minute, 20/jour et 60 images/jour par utilisateur, 12 images/analyse ; les erreurs fournisseur consomment aussi la réservation pour limiter les dépenses. Les compteurs sont conservés dans le volume `vision-data` : ne pas le supprimer avec `down -v`.
+Ne pas copier cette clé dans le chat. L’autorisation de reconnaissance est signée, expire après 15 minutes et reste seulement en mémoire dans le navigateur. Une vérification des valeurs et un consentement au traitement sur votre serveur sont toujours demandés. Les images ne sont pas conservées par l’API ; seuls les compteurs de limites persistent dans le nouveau volume `ocr-data`.
 
-Vérifier la présence de configuration, **sans déclencher d’analyse ni afficher de secret** :
+### Fiabilité et limites connues
+
+Un petit libellé non confirmé reste inconnu, même lorsque le nombre est lisible. Aucune correction automatique de caractères ressemblants n’est faite. Une distance en km sans décimale confirmée sur ce profil est refusée : le moteur ne transforme pas 1.356 en 1356 km et ne réinsère pas de point. Le moteur ne transforme pas une fréquence affichée en moyenne, ne reconstitue pas de vitesse et ne choisit pas la plus grande mesure lorsqu’il y a conflit. Le profil elliptique n’est pas activé dans ce moteur local. Les autres consoles et les écrans sans profil confirmé peuvent rester incomplets ; la saisie manuelle demeure disponible.
+
+Sur la vraie vidéo fournie, les quatre nombres 138, 81, 15:19 et 1.356 sont retrouvés. Les libellés CALS, TIME et KM sont reconnus. **Le libellé de 81 n’est pas suffisamment confirmé par le moteur et CALS ne prouve pas à lui seul une unité kcal : ces éléments restent à contrôler manuellement. Le test demandé sur tous les libellés/unités n’est donc pas déclaré entièrement réussi.**
+
+Sur l’ancienne photo du rameur fournie, les cinq totaux/réglages, PAUSE, cadence instantanée zéro et puissance instantanée zéro sont reconnus. Les moyennes restent vides. Cette ancienne photo porte d’autres valeurs que IMG_0205.jpeg ; elle ne remplace pas son test.
+
+La mémoire maximale mesurée sur la machine de développement est d’environ 365 Mo. Un parcours complet a aussi été exécuté dans Docker avec les limites de 512 Mo / 0,75 cœur et sans accès Internet. Les wheels Linux ARM64 des dépendances natives ont été téléchargés pour vérifier leur disponibilité ; l’exécution sur votre Cortex-A73 et son temps de traitement restent à mesurer après installation. Il est normal que la vidéo soit plus lente qu’une photo.
+
+Vérification de configuration sans analyse :
 
 ```sh
 curl --cacert app-sport-ca.crt https://192.168.1.110:8443/vision-health
+docker compose stats --no-stream vision
 ```
 
-`configured:true` confirme la présence des paramètres, pas encore la validité de la clé, du budget ou d’une lecture de photo. Si aucun fichier `.vision.env` n’a été créé, le service démarre mais retourne une erreur de configuration à l’analyse.
+Le statut doit indiquer `engine:local` et `external_api:false`. Cela confirme le mode, pas la qualité d’une photo. Les limites applicatives sont 2 analyses/minute, 20/jour et 60 images/jour ; elles protègent la petite machine. Aucune requête d’export ou d’import n’entre dans cette analyse.
 
-Sur l’iPhone, recharger Safari (aucune réinstallation du certificat n’est nécessaire : le volume Caddy est conservé). Dans « Reconnaissance IA », se connecter avec l’identifiant et la phrase APP-SPORT choisis, cocher le consentement, puis choisir une photo ou vidéo. La clé OpenAI ne doit jamais être saisie dans le navigateur. La vidéo est découpée localement et toutes les images retenues partent dans **une seule demande**. Le JSON est affiché avant reprise du formulaire ; corriger les valeurs et confirmer avant tout export ou envoi Garmin. Une analyse ne crée aucune activité Garmin.
+### Option OpenAI conservée séparément
 
-Les appels réels sont payants selon la tarification OpenAI. Les images quittent le réseau domestique pour être traitées par OpenAI ; la machine reste inaccessible depuis Internet. L’installation transmet `store:false` et ne journalise pas les images ni leurs résultats. Les valeurs absentes restent nulles, les moyennes restent séparées des instantanées. Un échec ou une réponse invalide ne remplit pas le formulaire.
+Pour une machine/utilisation où l’on souhaite explicitement cette option payante :
+
+```sh
+python3 configure_vision.py
+docker compose -f compose.yaml -f compose.openai.yaml up -d --build
+```
+
+Cette configuration utilise le Worker existant avec workerd/Miniflare dans un conteneur privé. Elle nécessite une clé OpenAI, autorise la connexion sortante à OpenAI et envoie les images au fournisseur avec `store:false`. Le mot de passe de ce mode reste celui créé avec le script, distinct de la clé personnelle du mode local. Le mode local gratuit reste le défaut sans ce fichier de surcharge. Les volumes du mode payant ne sont pas supprimés lors du passage au mode gratuit.
 
 ## Tests automatisés
 
 ```sh
 python3 -m unittest discover -s tests -p private_setup_test.py -v
-node tests/private-deploy.mjs
+python3 -m unittest discover -s tests/local-ocr -v
+node tests/local-ocr/real-browser.mjs /chemin/ancienne-photo.jpg /chemin/IMG_0204.mp4
+npm test
+npm run test:browser
 ```
 
-Le test Docker nécessite l’image de la passerelle `app-sport-garmin:test` construite depuis `garmin-service/`. Il construit Caddy, crée un réseau et deux conteneurs temporaires, vérifie le certificat avec sa vraie CA, le proxy, les erreurs d’authentification et l’absence d’exposition des secrets. Il teste la navigation mobile et la connexion au service dans Chromium (exception TLS de test pour le parcours UI seulement : la confiance OS n’est pas testée). Tous ses conteneurs/réseaux temporaires sont supprimés à la fin. Il n’appelle pas Garmin.
+Le test navigateur réel nécessite les images Docker `app-sport-private-ocr:test` et l’ancienne photo de référence ; il ne simule aucune reconnaissance. Il utilise la vraie vidéo, un vrai serveur OCR, TLS et un réseau Docker interne. Le test avec réponse OpenAI simulée reste disponible dans `tests/private-deploy.mjs` pour le mode optionnel. Les exceptions TLS de Chromium dans les harness ne constituent pas une validation de confiance sur l’iPhone ; la vérification HTTPS avec la vraie CA est également exécutée.
 
-Vérifications exécutées le 29 novembre 2026 : **6 tests de préparation réussis**, image Caddy construite, test Docker/TLS et parcours mobile réussis. Les mots de passe avec dollars, guillemets, antislash final et retour à la ligne ont été vérifiés dans le vrai environnement d’un conteneur Compose. Le service privé utilise des identifiants fictifs dans ces essais, aucun appel Garmin n’est effectué. Le certificat doit encore être installé et testé sur les appareils physiques. Aucun déploiement sur TESLAMATE-PDO n’a été effectué depuis l’environnement cloud.
-
-Validation de cette extension : le test Docker utilise les vrais conteneurs HTTPS, Python et workerd ; OpenAI est simulé pour vérifier l’envoi groupé de deux images et la revue avant formulaire sans dépense. Les tests existants de vidéo/navigation/TCX sont conservés. Le montage de la CA interne du proxy cloud a été utilisé uniquement pendant le build de test (secret BuildKit), sans désactiver TLS ni ajouter de certificat au dépôt. Les fichiers réels du rameur et du tapis n’ont pas été reconnus via une vraie clé OpenAI dans cet environnement : cette validation reste à effectuer sur le serveur privé après configuration.
+Voir [le rapport de validation locale](../../docs/LOCAL-OCR-VALIDATION.md). Aucun import réel Garmin ni appel payant n’a été effectué dans ces tests. Les secrets et médias privés ne sont pas committés.

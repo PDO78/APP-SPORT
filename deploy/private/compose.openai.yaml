@@ -1,0 +1,19 @@
+# Option payante explicite ; le déploiement par défaut est local et gratuit.
+services:
+  web:
+    environment:
+      APP_SPORT_RECOGNITION_ENGINE: openai
+  vision:
+    networks: [default]
+    build:
+      context: ../..
+      dockerfile: deploy/private/vision.Dockerfile
+    env_file:
+      - path: .vision.env
+        required: true
+    environment:
+      APP_SPORT_API_KEY: ""
+    volumes:
+      - vision-data:/data
+volumes:
+  vision-data:

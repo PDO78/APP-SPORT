@@ -1,0 +1,7 @@
+**
+!deploy/
+!deploy/private/
+!deploy/private/ocr/
+!deploy/private/ocr/*.py
+!deploy/private/ocr/*.json
+!deploy/private/ocr/requirements.txt

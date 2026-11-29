@@ -1,12 +1,12 @@
-# APP-SPORT — reconnaissance IA, phase 1
+# APP-SPORT — reconnaissance photo/vidéo et export Garmin
 
-Application smartphone en français, interface statique compatible GitHub Pages, iPhone et Android. Le parcours principal utilise désormais un modèle multimodal via **OpenAI Responses API**, derrière un **Cloudflare Worker authentifié**. Tesseract n’est plus chargé par ce parcours. Les fichiers de l’ancien moteur sont conservés pour l’historique et certains tests de support ; ils ne constituent pas un repli silencieux.
+Application smartphone en français, interface statique compatible GitHub Pages, iPhone et Android. Le déploiement privé pour serveur ARM 2 Go utilise par défaut un **OCR local gratuit**, sans clé API. Le mode multimodal **OpenAI Responses API**, derrière un **Cloudflare Worker authentifié**, reste une option séparée. Le navigateur ne charge pas Tesseract.js : le mode gratuit associe lecture de segments, Tesseract natif et modèle OCR mobile ONNX sur le serveur. Les fichiers de l’ancien moteur sont conservés pour l’historique et certains tests de support ; ils ne constituent pas un repli silencieux.
 
 L’interface et ses pages photo, vidéo, navigation et saisie manuelle sont conservées. La vidéo est parcourue localement pour extraire des images stables et représentatives ; elles sont interprétées **ensemble dans une seule demande**. Le résultat JSON et ses images sources sont affichés avant tout calcul ou reprise du formulaire. Les valeurs instantanées, moyennes, cumulées et réglages restent séparés. Les valeurs absentes/illisibles ou contradictoires restent non renseignées. La correction manuelle reste disponible.
 
 **Les exports ne sont pas modifiés : `tcx.js`, `fit.js` et `session.js` restent identiques à la version de départ.** Aucun export ni transfert Garmin n’est déclenché par la reconnaissance.
 
-## Configuration indispensable
+## Configuration du mode OpenAI optionnel
 
 Lire [docs/AI-VISION.md](docs/AI-VISION.md) pour les secrets Cloudflare, comptes APP-SPORT, quotas, modèle, déploiement de préproduction et tests réels. `vision-config.js` ne contient qu’une URL publique de Worker : **aucune clé API ne doit apparaître dans le frontend ou GitHub**.
 
@@ -33,4 +33,4 @@ Voir [la configuration et les tests de la passerelle](docs/GARMIN-SERVICE.md). A
 
 ## Installation privée à la maison
 
-Le déploiement [deploy/private](deploy/private/README.md) héberge l’interface et la passerelle sous une même origine HTTPS locale, sans ouvrir de port de box ni exposer l’API Python sur l’hôte. Son installateur copie la configuration Garmin du conteneur existant sans l’afficher et utilise des jetons séparés. Un certificat de confiance local doit être installé sur le téléphone. Le Worker IA peut désormais fonctionner dans un troisième conteneur privé : `deploy/private/configure_vision.py` permet de renseigner la clé OpenAI côté serveur et un compte APP-SPORT IA. Voir la procédure du déploiement privé.
+Le déploiement [deploy/private](deploy/private/README.md) héberge l’interface et la passerelle sous une même origine HTTPS locale, sans ouvrir de port de box ni exposer l’API Python sur l’hôte. Son installateur copie la configuration Garmin du conteneur existant sans l’afficher et utilise des jetons séparés. Un certificat de confiance local doit être installé sur le téléphone. Le troisième conteneur assure par défaut une reconnaissance locale gratuite et limitée en ressources. Connexion : pdo et clé du service personnel. Les résultats réels et leurs limites sont détaillés dans [LOCAL-OCR-VALIDATION.md](docs/LOCAL-OCR-VALIDATION.md). OpenAI reste activable par une surcharge Compose explicite.

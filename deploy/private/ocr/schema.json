@@ -1,0 +1,214 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "equipment",
+    "machine_state",
+    "readings",
+    "unclassified_readings",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ]
+    },
+    "equipment": {
+      "type": "string",
+      "enum": [
+        "rowing",
+        "treadmill",
+        "elliptical",
+        "unknown"
+      ]
+    },
+    "machine_state": {
+      "type": "string",
+      "enum": [
+        "paused",
+        "active",
+        "stopped",
+        "unknown"
+      ]
+    },
+    "readings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "quantity",
+          "aggregation",
+          "value",
+          "unit",
+          "label",
+          "raw_text",
+          "status",
+          "confidence",
+          "source_image_ids"
+        ],
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "enum": [
+              "duration",
+              "distance",
+              "energy",
+              "stroke_count",
+              "resistance",
+              "heart_rate",
+              "cadence",
+              "power",
+              "pace",
+              "speed",
+              "incline"
+            ]
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "instantaneous",
+              "average",
+              "cumulative",
+              "setting",
+              "unknown"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "mm:ss",
+              "hh:mm:ss",
+              "s",
+              "min",
+              "m",
+              "km",
+              "kcal",
+              "kJ",
+              "bpm",
+              "spm",
+              "rpm",
+              "W",
+              "min/500m",
+              "s/500m",
+              "km/h",
+              "m/s",
+              "%",
+              "level",
+              "count",
+              "unknown"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "raw_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 160
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "readable",
+              "absent",
+              "unreadable",
+              "conflicting"
+            ]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "source_image_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 12
+          }
+        }
+      },
+      "maxItems": 32
+    },
+    "unclassified_readings": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "label",
+          "unit",
+          "source_image_ids",
+          "reason"
+        ],
+        "properties": {
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40
+          },
+          "source_image_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 12
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 240
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 240
+      }
+    }
+  }
+}

@@ -1,9 +1,20 @@
 (function(){
 'use strict';
 let session=null,loggingIn=false;const $=id=>document.getElementById(id);
+const local=window.APP_SPORT_VISION_CONFIG?.engine==='local';
+if(local){
+ document.querySelector('#automatic h2').textContent='📷 Reconnaissance locale gratuite';
+ document.querySelector('#automatic .card > p').textContent='Les photos et les images extraites automatiquement des vidéos sont analysées sur ton serveur privé. Aucune clé API et aucun abonnement ne sont nécessaires. Photographie les écrans récapitulatifs après l’arrêt de la séance. Le lecteur est spécialisé pour les écrans numériques ; un petit libellé illisible reste non renseigné. Vérifie chaque résultat avant de remplir le formulaire.';
+ $('visionConnection').querySelector('h3').textContent='Connexion au serveur OCR local';
+ $('visionConnection').querySelector('p').textContent='Aucune image ne quitte ton réseau domestique. Utilise pdo et la clé d’accès de ton service personnel, pas le mot de passe Garmin.';
+ $('visionUsername').value='pdo';
+ $('visionPassword').parentElement.firstChild.nodeValue='Clé du service personnel (la même que pour l’envoi Garmin)';
+ $('visionLoginButton').textContent='Connecter la reconnaissance locale';
+ $('visionConsent').parentElement.lastChild.nodeValue=' J’autorise le traitement de ces images sur mon serveur privé.';
+}
 function base(){const value=window.APP_SPORT_VISION_CONFIG?.backendURL;if(!value)throw Error('Le serveur d’analyse IA n’est pas configuré. La saisie manuelle reste disponible.');let u;try{u=new URL(value);}catch{throw Error('Adresse du serveur d’analyse invalide.');}if(u.username||u.password||u.search||u.hash||u.pathname!=='/'&&u.pathname!=='')throw Error('Adresse du serveur d’analyse invalide.');if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)))throw Error('Le serveur d’analyse doit utiliser HTTPS.');return u.origin;}
 function status(text){$('visionAuthStatus').textContent=text;}
-function refresh(){const active=session&&session.expires_at>Date.now();$('visionLogout').hidden=!active;status(active?'Connecté au service IA. Autorisation conservée seulement dans cette page.':window.APP_SPORT_VISION_CONFIG?.backendURL?'Connecte-toi au service d’analyse APP-SPORT. Ce compte est indépendant de Garmin.':'Serveur IA non configuré. La saisie manuelle et l’export restent disponibles.');}
+function refresh(){const active=session&&session.expires_at>Date.now();$('visionLogout').hidden=!active;status(active?(local?'Connecté au serveur OCR local.':'Connecté au service IA.')+' Autorisation conservée seulement dans cette page.':window.APP_SPORT_VISION_CONFIG?.backendURL?(local?'Utilise pdo et la clé de ton service personnel.':'Connecte-toi au service d’analyse APP-SPORT. Ce compte est indépendant de Garmin.'):'Serveur IA non configuré. La saisie manuelle et l’export restent disponibles.');}
 async function call(path,body,{signal,token}={}){let response;try{response=await fetch(base()+path,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),signal});}catch(e){if(e.name==='AbortError')throw e;throw Error('Impossible de joindre le serveur IA. Vérifie la connexion et sa configuration.');}let data;try{data=await response.json();}catch{throw Error('Réponse du serveur invalide.');}if(!response.ok){if(response.status===401){session=null;refresh();}const retry=response.headers.get('Retry-After');throw Error((data.error?.message||'Analyse indisponible.')+(retry?' Attente minimale : '+retry+' secondes.':''));}return data;}
 $('visionLogin').onsubmit=async event=>{event.preventDefault();if(loggingIn||window.ocrBusy?.())return;loggingIn=true;const button=$('visionLoginButton');button.disabled=true;const password=$('visionPassword').value;$('visionPassword').value='';try{base();const result=await call('/v1/session',{username:$('visionUsername').value,password});if(typeof result.token!=='string'||!Number.isFinite(result.expires_at))throw Error('Session invalide.');session={token:result.token,expires_at:result.expires_at};refresh();}catch(e){status(e.message);}finally{loggingIn=false;button.disabled=false;}};
 $('visionLogout').onclick=()=>{session=null;refresh();window.dispatchEvent(new Event('vision-logout'));};

@@ -8,11 +8,13 @@ services:
     environment:
       APP_SPORT_LAN_HOST: ${APP_SPORT_LAN_HOST:?Adresse privée requise}
       NO_PROXY: garmin,vision
+      APP_SPORT_RECOGNITION_ENGINE: local
     ports:
       - "${APP_SPORT_LAN_HOST}:8443:8443"
     volumes:
       - caddy-data:/data
       - caddy-config:/config
+    networks: [default, ocr-offline]
     depends_on:
       - garmin
       - vision
@@ -38,23 +40,31 @@ services:
   vision:
     build:
       context: ../..
-      dockerfile: deploy/private/vision.Dockerfile
+      dockerfile: deploy/private/ocr.Dockerfile
     restart: unless-stopped
-    env_file:
-      - path: .vision.env
-        required: false
     environment:
+      APP_SPORT_API_KEY: ${APP_SPORT_API_KEY:?Clé personnelle requise}
       ALLOWED_ORIGINS: https://${APP_SPORT_LAN_HOST}:8443
     volumes:
-      - vision-data:/data
+      - ocr-data:/data
     tmpfs:
-      - /tmp:mode=1777,size=128m
+      - /tmp:mode=1777,size=64m
     read_only: true
+    networks: [ocr-offline]
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 0.75
+    pids_limit: 64
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
 volumes:
   caddy-data:
   caddy-config:
-  vision-data:
+  ocr-data:
+
+networks:
+  ocr-offline:
+    internal: true

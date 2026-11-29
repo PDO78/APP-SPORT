@@ -25,7 +25,7 @@ try{
  const users={users:[{id:'pdo',salt,hash:b64(await passwordHash(password,salt)),iterations:100000,version:1}]};
  fs.writeFileSync(path.join(folder,'vision-test.env'),'OPENAI_API_KEY=test-only-not-an-openai-key\nSESSION_HMAC_KEY=test-only-session-key-longer-than-43-characters\nAUTH_USERS_JSON='+JSON.stringify(users)+'\nALLOWED_ORIGINS='+origin+'\n',{mode:0o600});
  docker('run','-d','--name',id+'-vision','--network',id,'--network-alias','vision','--env-file',path.join(folder,'vision-test.env'),'--mount','type=bind,source='+folder+',target=/test,readonly','--tmpfs','/data:uid=1000,gid=1000,mode=0700','--tmpfs','/tmp:mode=1777,size=128m','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges:true','app-sport-private-vision:test','node','/test/mock.mjs');
- docker('run','-d','--name',id+'-web','--network',id,'-e','APP_SPORT_LAN_HOST=127.0.0.1','-e','NO_PROXY=garmin,vision','-p','127.0.0.1:'+port+':8443','app-sport-private:test');
+ docker('run','-d','--name',id+'-web','--network',id,'-e','APP_SPORT_LAN_HOST=127.0.0.1','-e','APP_SPORT_RECOGNITION_ENGINE=openai','-e','NO_PROXY=garmin,vision','-p','127.0.0.1:'+port+':8443','app-sport-private:test');
  const certificate=path.join(folder,'ca.crt');
  for(let i=0;i<80;i++){try{docker('cp',id+'-web:/data/caddy/pki/authorities/local/root.crt',certificate);break;}catch{if(i===79)throw Error('Certificat absent');await new Promise(r=>setTimeout(r,100));}}
  const ca=fs.readFileSync(certificate);

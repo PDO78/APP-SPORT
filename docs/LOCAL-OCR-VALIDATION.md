@@ -1,0 +1,32 @@
+# Reconnaissance locale gratuite — validation du 29 novembre 2026
+
+## Tests réellement exécutés
+
+| Vérification | Résultat / portée |
+|---|---|
+| `npm test` | 55 tests réussis, exports et protocole conservés. |
+| `npm run test:browser` | Navigation, traitement vidéo, revue avant formulaire et TCX réussis avec réponse IA simulée ; cette ligne seule ne prouve aucune lecture réelle. |
+| Tests Python locaux | 11 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites et exclusion des analyses concurrentes. |
+| Ancien JPEG réel du rameur | Lecture réelle des 5 totaux/réglages et de PAUSE, sans moyenne inventée. Le fichier porte **10:08, 1449 m, 78 calories, 232 coups, niveau 6**. Cadence et puissance nulles reconnues comme instantanées. |
+| Vraie vidéo `IMG_0204(2).mp4` | Vrai décodage navigateur, extraction automatique puis vrai OCR de toutes les images retenues. Nombres **138, 81, 15:19, 1.356** retrouvés. CALS, TIME et KM reconnus ; le libellé de 81 reste non confirmé. |
+| Docker/HTTPS/navigateur mobile | Vrai serveur OCR, réseau interne sans accès Internet, limite 512 Mo sans swap / 0,75 cœur / 64 tâches, revue avant formulaire, moyennes laissées vides et TCX téléchargé. Aucun fournisseur simulé dans ce parcours. Aucun arrêt pour dépassement mémoire observé. |
+| Ressources et ARM64 | Environ 365 Mo maximum mesurés sur le processus de développement. Wheels CPython 3.12 Linux ARM64 téléchargés pour NumPy, OpenCV headless, Pillow, ONNX Runtime, Shapely et pyclipper. Cela ne constitue pas une exécution réelle sur le Cortex-A73. |
+
+Les médias restent hors Git. Références de provenance :
+
+- Ancienne photo : SHA-256 `46e677146bf9f93771abbd9b67c8427c740e4e1125f242cee7f26bf22e4ca749`.
+- Vidéo : SHA-256 `13e05a418027fd200ceb3ec633f01bbc0fd2f863ba1130f6e3b4d0e95622be00`.
+
+Le rapport de l’essai réel se trouve dans `real-vision-results/local-ocr.json`, ignoré par Git. Le moteur ne contient aucune des valeurs attendues de ces séances. Le seul profil géométrique mémorisé décrit des libellés et des positions de console.
+
+## Limites à conserver dans toute présentation
+
+**Le test demandé sur IMG_0205.jpeg n’est pas exécuté** : ce fichier n’est pas accessible, et l’ancien JPEG d’une autre séance ne le remplace pas.
+
+**Le test tapis n’est pas entièrement validé sur les libellés/unités.** Le 81 reste dans les lectures non classées ; il ne devient jamais une FC moyenne. CALS est transcrit mais son unité reste `unknown`, donc les calories doivent être confirmées/saisies manuellement avant export. Les nombres lisibles ne suffisent pas à déclarer toute la séance reconnue.
+
+Le rythme de traitement sur l’ARM, les nouvelles photos et Safari iPhone physique restent à tester sur l’installation privée. Les essais navigateur sont sous Chromium tactile. Le certificat local a été vérifié avec sa CA dans le harness ; la confiance OS du téléphone relève de l’installation déjà réalisée par l’utilisateur.
+
+Les tests sans Internet utilisent les modèles inclus dans l’image. RapidOCR est installé sans ses dépendances automatiques après installation explicite de celles-ci, avec OpenCV **headless** en remplacement de la variante graphique. Cela évite l’installation de bibliothèques GUI sur ce serveur sans écran. Le build de développement a utilisé le bundle CA du proxy cloud en secret BuildKit, sans désactiver TLS ni embarquer de certificat interne.
+
+Pas d’appel OpenAI, pas de coût API, pas d’activité créée ou supprimée dans Garmin. `tcx.js`, `fit.js` et `session.js` sont inchangés. Aucun déploiement sur TESLAMATE-PDO n’a été exécuté depuis le cloud ; la mise à jour doit être lancée dans le terminal de ce serveur. `main` et `gh-pages` restent inchangées.
