@@ -66,6 +66,21 @@ class LocalTests(unittest.TestCase):
         # avant la lecture, même si les géométries s'accordent sur le 3.
         self.assertIsNone(engine.meters(screen,(.78,.13,.995,.35)))
 
+    def test_white_label_fragment_is_excluded_without_erasing_digit_segments(self):
+        import cv2
+        import numpy as np
+        for text in ['2378','8097']:
+            with self.subTest(text=text):
+                screen=np.full((300,600,3),(0,0,220),dtype=np.uint8)
+                # Le cartouche déborde sous la limite .13 du profil.
+                screen[25:47,480:570]=255
+                mask=cv2.resize(segment_mask(text).astype(np.uint8),(139,52),interpolation=cv2.INTER_NEAREST).astype(bool)
+                screen[50:102,456:595][mask]=255
+                with patch.object(engine,'ocr',side_effect=list(engine.PROFILE)):
+                    result=engine.rower(screen,'synthetic-label')
+                item=next(r for r in result['readings'] if r['quantity']=='distance')
+                self.assertEqual(item['value'],text)
+
     def test_missing_rower_distance_remains_blank_and_explicit(self):
         raw=base64.b64decode(self.image['data_url'].split(',')[1])
         with patch.object(engine,'rower',return_value={'readings':[engine.reading('distance',None,'m','cumulative','METERS','img-1')],'machine_state':'unknown'}):

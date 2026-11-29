@@ -98,7 +98,22 @@ def meters(screen,box):
     mask=foreground(crop(screen,box))
     threshold=max(2,mask.shape[0]*.025)
     if mask[:,:2].sum(axis=0).max()>=threshold or mask[:,-2:].sum(axis=0).max()>=threshold:return None
-    return digits(mask,column_fraction=.025)
+    return digits(trim_rows(mask),column_fraction=.025)
+
+
+def trim_rows(mask):
+    rows=np.flatnonzero(mask.any(axis=1))
+    return mask[rows[0]:rows[-1]+1].copy() if len(rows) else mask
+
+
+def label_bottom(screen,box,components):
+    # Chercher le cartouche blanc entier, au-delà du rectangle de recherche
+    # OCR. Son bas peut déborder dans la zone numérique avec la perspective.
+    height,width=screen.shape[:2];l,t,r,b=box
+    candidates=[(int(area),int(y+h)) for x,y,w,h,area in components
+                if l*width<=x+w/2<=r*width and t*height<=y+h/2<=b*height
+                and w>=(r-l)*width*.5 and w/h>1.5]
+    return (max(candidates)[1]+1)/height if candidates else 0
 
 
 def ocr(image,timeout=3):
@@ -139,7 +154,9 @@ def rower(image,image_id):
         if area>image.shape[0]*image.shape[1]*.025 and 1.4<w/h<3.2 and area/(w*h)>.2 and w>70 and h>35:candidates.append((area,x,y,w,h))
     if not candidates:return None
     _,x,y,w,h=max(candidates);screen=image[y:y+h,x:x+w]
-    labels={}
+    white=(screen.min(axis=2)>145)&(screen.min(axis=2)>screen.max(axis=2)*.65)
+    _,_,label_components,_=cv2.connectedComponentsWithStats(white.astype(np.uint8),8)
+    labels={};bottoms={}
     for name,(label_box,_,*rest) in PROFILE.items():
         region=crop(screen,label_box)
         # Le texte bleu sur cartouche blanc doit être isolé du bord bleu.
@@ -149,11 +166,15 @@ def rower(image,image_id):
             inset=max(2,round((ys.max()-ys.min()+1)*.08));region=region[ys.min()+inset:ys.max()+1-inset,xs.min()+inset:xs.max()+1-inset]
         text=ocr(region)
         labels[name]=re.sub('[^A-Z0-9]','',text.upper())==re.sub('[^A-Z0-9]','',name)
+        bottoms[name]=label_bottom(screen,label_box,label_components[1:])
     if not all(labels.get(name) for name in ['TIME','METERS','STROKES','CALORIES']):return None
     result=[]
     for name,(_,box,quantity,unit,aggregation) in PROFILE.items():
         if labels[name]:
-            value=meters(screen,box) if quantity=='distance' else digits(foreground(crop(screen,box)))
+            l,t,r,b=box;box=(l,max(t,bottoms[name]),r,b)
+            value=None
+            if box[1]<box[3]:
+                value=meters(screen,box) if quantity=='distance' else digits(trim_rows(foreground(crop(screen,box))),column_fraction=.08 if quantity in ('duration','pace') else .025)
             if value and quantity in ('duration','pace') and not re.fullmatch(r'\d{1,3}:[0-5]\d',value):value=None
             if value and quantity not in ('duration','pace') and not value.isdigit():value=None
             result.append(reading(quantity,value,unit,aggregation,name,image_id))

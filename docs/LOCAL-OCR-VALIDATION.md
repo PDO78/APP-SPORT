@@ -6,8 +6,9 @@
 |---|---|
 | `npm test` | 55 tests réussis, exports et protocole conservés. |
 | `npm run test:browser` | Navigation, traitement vidéo, revue avant formulaire et TCX réussis avec réponse IA simulée ; cette ligne seule ne prouve aucune lecture réelle. |
-| Tests Python locaux | 16 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites, exclusion des analyses concurrentes et régressions du compteur METERS. |
+| Tests Python locaux | 17 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites, exclusion des analyses concurrentes, régressions du compteur METERS et exclusion des fragments de cartouches. |
 | Ancien JPEG réel du rameur | Lecture réelle des 5 totaux/réglages et de PAUSE, sans moyenne inventée. Le fichier porte **10:08, 1449 m, 78 calories, 232 coups, niveau 6**. Cadence et puissance nulles reconnues comme instantanées. |
+| Photo originale `IMG_0205.HEIC` fournie dans `IMG_0205.zip` | Lecture réelle : **15:21, 2312 m, 126 kcal, 377 coups, niveau 6, PAUSE** ; cadence 0, puissance 0 et allure 0:00 classées instantanées ; aucune fréquence cardiaque ni moyenne inventée. Le HEIC est décodé sans retouche des chiffres par libheif, puis le vrai frontend redimensionne et encode les images. |
 | Vraie vidéo `IMG_0204(2).mp4` | Vrai décodage navigateur, extraction automatique puis vrai OCR de toutes les images retenues. Nombres **138, 81, 15:19, 1.356** retrouvés. CALS, TIME et KM reconnus ; le libellé de 81 reste non confirmé. |
 | Docker/HTTPS/navigateur mobile | Vrai serveur OCR, réseau interne sans accès Internet, limite 512 Mo sans swap / 0,75 cœur / 64 tâches, revue avant formulaire, moyennes laissées vides et TCX téléchargé. Aucun fournisseur simulé dans ce parcours. Aucun arrêt pour dépassement mémoire observé. |
 | Ressources et ARM64 | Environ 365 Mo maximum mesurés sur le processus de développement. Wheels CPython 3.12 Linux ARM64 téléchargés pour NumPy, OpenCV headless, Pillow, ONNX Runtime, Shapely et pyclipper. Cela ne constitue pas une exécution réelle sur le Cortex-A73. |
@@ -15,13 +16,14 @@
 Les médias restent hors Git. Références de provenance :
 
 - Ancienne photo : SHA-256 `46e677146bf9f93771abbd9b67c8427c740e4e1125f242cee7f26bf22e4ca749`.
+- Photo originale IMG_0205.HEIC : SHA-256 `dd73f5e9a5672f705815fb6f9719b2ea9ee3b6b06ef1c758086a8b35150847f6` ; 4284 × 5712 pixels après décodage.
 - Vidéo : SHA-256 `13e05a418027fd200ceb3ec633f01bbc0fd2f863ba1130f6e3b4d0e95622be00`.
 
-Le rapport de l’essai réel se trouve dans `real-vision-results/local-ocr.json`, ignoré par Git. Le moteur ne contient aucune des valeurs attendues de ces séances. Le seul profil géométrique mémorisé décrit des libellés et des positions de console.
+Les rapports des essais réels se trouvent dans `real-vision-results/local-ocr.json` (ancienne photo) et `real-vision-results/local-ocr-img0205.json` (photo originale), ignorés par Git. Le moteur ne contient aucune des valeurs attendues de ces séances. Le seul profil géométrique mémorisé décrit des libellés et des positions de console.
 
 ## Limites à conserver dans toute présentation
 
-**Le test demandé sur IMG_0205.jpeg n’est pas exécuté** : ce fichier n’est pas accessible, et l’ancien JPEG d’une autre séance ne le remplace pas.
+Le ZIP reçu contient `IMG_0205.HEIC`, et non un JPEG. Le test porte désormais sur ce vrai fichier. Pour Chromium, le harness utilise un PNG décodé depuis ce HEIC avec `heif-convert` ; il ne vérifie pas le décodeur HEIC natif de Safari ni son rendu des couleurs. L'image originale reste hors Git. Le parcours vérifie 2312 m dans le JSON, puis dans le formulaire et le TCX, ainsi que 921 secondes et 126 kcal dans le TCX. Les valeurs instantanées nulles restent absentes des champs de moyennes.
 
 **Le test tapis n’est pas entièrement validé sur les libellés/unités.** Le 81 reste dans les lectures non classées ; il ne devient jamais une FC moyenne. CALS est transcrit mais son unité reste `unknown`, donc les calories doivent être confirmées/saisies manuellement avant export. Les nombres lisibles ne suffisent pas à déclarer toute la séance reconnue.
 
@@ -39,7 +41,7 @@ Le journal de TESLAMATE-PDO a montré un échec `permission denied` lorsque le c
 
 Ajout : cookie local Secure/HttpOnly/SameSite Strict de sept jours, accès court renouvelé automatiquement, déconnexion et invalidation par rotation de clé. La clé personnelle n’est pas enregistrée dans le stockage JavaScript. La prise/sélection locale de photos déclenche une seule analyse ; une nouvelle sélection remplace la précédente. Le traitement payant OpenAI reste manuel avec consentement explicite.
 
-Le test `tests/local-ocr/automatic-browser.mjs` utilise le vrai serveur d’authentification, un proxy HTTPS et une réponse OCR **simulée**. Il vérifie 2312 m dans le formulaire et le TCX, l’absence du placeholder 5 km, l’analyse automatique, le remplacement des images, le renouvellement d’accès, la connexion après rechargement sans ressaisie, les attributs du cookie et la déconnexion. Les tests Python vérifient aussi expiration, falsification, séparation des cookies/appels API et rotation de clé. Ce test d’interface ne prouve pas la lecture de la photo actuelle IMG_0205, toujours indisponible comme fichier dans cet environnement.
+Le test `tests/local-ocr/automatic-browser.mjs` utilise le vrai serveur d’authentification, un proxy HTTPS et une réponse OCR **simulée**. Il vérifie 2312 m dans le formulaire et le TCX, l’absence du placeholder 5 km, l’analyse automatique, le remplacement des images, le renouvellement d’accès, la connexion après rechargement sans ressaisie, les attributs du cookie et la déconnexion. Les tests Python vérifient aussi expiration, falsification, séparation des cookies/appels API et rotation de clé. La lecture réelle d'IMG_0205 est vérifiée séparément par `real-browser.mjs --img0205`.
 
 Le parcours Docker avec médias réels a été adapté à l’analyse automatique et à la reconnexion après rechargement. Les limites de lecture décrites plus haut restent applicables. Aucun export ni import n’est lancé à la prise de photo.
 
@@ -47,4 +49,6 @@ Le parcours Docker avec médias réels a été adapté à l’analyse automatiqu
 
 Le cadrage numérique du profil rameur commençait à 78 % de la largeur de l'écran. Il pouvait couper le premier chiffre si le nombre commençait un peu plus à gauche. La zone commence maintenant à 75 %, dans l'espace séparant TIME et METERS. Le lecteur de distance conserve les segments horizontaux fins et refuse un nombre dont les segments touchent les bords latéraux de la zone. Une distance non reconnue produit un message explicite et reste vide ; aucune valeur de repli n'est ajoutée.
 
-La régression est reproduite avec des compteurs **synthétiques** portant six nombres arbitraires : le vrai détecteur d'écran et le vrai lecteur numérique sont utilisés, seuls les libellés sont simulés. Un test distinct refuse un 8 coupé pouvant ressembler à un 3. Ces tests ne prouvent pas la lecture du fichier IMG_0205.jpeg à 2312 m, qui doit toujours être transmis comme fichier pour valider la séance concernée.
+La régression est reproduite avec des compteurs **synthétiques** portant six nombres arbitraires : le vrai détecteur d'écran et le vrai lecteur numérique sont utilisés, seuls les libellés sont simulés. Un test distinct refuse un 8 coupé pouvant ressembler à un 3. Ils complètent le test sur la vraie photo originale, sans le remplacer.
+
+Le test réel a révélé une autre cause : le bas des cartouches blancs METERS et STROKES débordait dans les zones numériques à cause de la perspective. La correction précédente seule laissait donc encore ces deux valeurs vides. Le moteur repère maintenant le composant blanc entier du cartouche et commence la zone numérique en dessous. Il enlève seulement les marges verticales vides avant de lire les chiffres, sans effacer de segments. Les horloges conservent leur seuil spécifique pour préserver le séparateur. Une régression synthétique couvre aussi un cartouche qui déborde ; le vrai test vérifie les huit lectures de la séance originale et l'absence de FC.
