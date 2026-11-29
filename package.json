@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build:mobile": "node scripts/build-mobile.cjs",
-    "test": "node --test tests/ocr.test.cjs tests/secure-store.test.cjs tests/tcx.test.cjs tests/fit.test.cjs tests/lcd.test.cjs tests/video-scenes.test.cjs tests/vision/*.test.mjs",
+    "test": "node --test tests/ocr.test.cjs tests/secure-store.test.cjs tests/tcx.test.cjs tests/fit.test.cjs tests/lcd.test.cjs tests/vision-diagnostics.test.cjs tests/video-scenes.test.cjs tests/vision/*.test.mjs",
     "sync:mobile": "npm run build:mobile && cap sync",
     "test:browser": "node tests/vision/browser.mjs",
     "vendor:ocr": "node scripts/vendor-ocr.cjs",

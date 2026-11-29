@@ -4,9 +4,9 @@
 
 | Vérification | Résultat / portée |
 |---|---|
-| `npm test` | 55 tests réussis, exports et protocole conservés. |
+| `npm test` | 57 tests réussis, exports et protocole conservés, intégrité ZIP vérifiée par un lecteur indépendant. |
 | `npm run test:browser` | Navigation, traitement vidéo, revue avant formulaire et TCX réussis avec réponse IA simulée ; cette ligne seule ne prouve aucune lecture réelle. |
-| Tests Python locaux | 17 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites, exclusion des analyses concurrentes, régressions du compteur METERS et exclusion des fragments de cartouches. |
+| Tests Python locaux | 18 tests réussis : schéma partagé identique, authentification, expiration, refus d’images invalides, image vide, limites, exclusion des analyses concurrentes, régressions du compteur METERS, exclusion des fragments de cartouches et métadonnées de diagnostic sans identifiants. |
 | Ancien JPEG réel du rameur | Lecture réelle des 5 totaux/réglages et de PAUSE, sans moyenne inventée. Le fichier porte **10:08, 1449 m, 78 calories, 232 coups, niveau 6**. Cadence et puissance nulles reconnues comme instantanées. |
 | Photo originale `IMG_0205.HEIC` fournie dans `IMG_0205.zip` | Lecture réelle : **15:21, 2312 m, 126 kcal, 377 coups, niveau 6, PAUSE** ; cadence 0, puissance 0 et allure 0:00 classées instantanées ; aucune fréquence cardiaque ni moyenne inventée. Le HEIC est décodé sans retouche des chiffres par libheif, puis le vrai frontend redimensionne et encode les images. |
 | Vraie vidéo `IMG_0204(2).mp4` | Vrai décodage navigateur, extraction automatique puis vrai OCR de toutes les images retenues. Nombres **138, 81, 15:19, 1.356** retrouvés. CALS, TIME et KM reconnus ; le libellé de 81 reste non confirmé. |
@@ -52,3 +52,11 @@ Le cadrage numérique du profil rameur commençait à 78 % de la largeur de l'é
 La régression est reproduite avec des compteurs **synthétiques** portant six nombres arbitraires : le vrai détecteur d'écran et le vrai lecteur numérique sont utilisés, seuls les libellés sont simulés. Un test distinct refuse un 8 coupé pouvant ressembler à un 3. Ils complètent le test sur la vraie photo originale, sans le remplacer.
 
 Le test réel a révélé une autre cause : le bas des cartouches blancs METERS et STROKES débordait dans les zones numériques à cause de la perspective. La correction précédente seule laissait donc encore ces deux valeurs vides. Le moteur repère maintenant le composant blanc entier du cartouche et commence la zone numérique en dessous. Il enlève seulement les marges verticales vides avant de lire les chiffres, sans effacer de segments. Les horloges conservent leur seuil spécifique pour préserver le séparateur. Une régression synthétique couvre aussi un cartouche qui déborde ; le vrai test vérifie les huit lectures de la séance originale et l'absence de FC.
+
+## Échec restant signalé sur iPhone — diagnostic à recueillir
+
+La capture fournie après installation de `c3abbea` montre encore METERS illisible, alors que les autres valeurs sont lues. **Le problème réel sur cet iPhone n'est donc pas résolu**, malgré les essais Chromium réussis. Le moteur de reconnaissance n'est pas modifié par cet ajout de diagnostic.
+
+Essais complémentaires sur la vraie photo décodée : 60 variantes (5 tailles, 3 interpolations, 4 qualités JPEG) et 27 variantes de luminosité/saturation/contraste retrouvent toutes la distance. Pour ces variantes, seuls les petits libellés sont simulés ; les chiffres, la détection d'écran et les limites de lecture sont réellement traités. Cela ne reproduit ni le décodeur HEIC de Safari ni le JPEG exact envoyé par l'iPhone.
+
+Le bouton local **Enregistrer le diagnostic (ZIP)** exporte uniquement les images déjà transmises, leur résultat, l'agent navigateur et les métadonnées explicitement produites par le backend : empreinte du moteur, architecture, versions et SHA-256/dimensions des entrées. La création du ZIP ne fait aucun appel réseau. Le test navigateur vérifie que l'image extraite est identique octet pour octet à la requête, que son SHA-256 correspond à celui reçu par le vrai serveur et que l'export ne déclenche aucune nouvelle analyse. Les tests vérifient l'absence de clé et la validité CRC avec `zipfile`, lecteur indépendant du code frontend. Les secrets ne sont pas lus par le générateur d'archive. Le ZIP réel de Safari reste à recueillir pour diagnostiquer cet écart.

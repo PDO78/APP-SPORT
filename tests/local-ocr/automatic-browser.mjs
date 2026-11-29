@@ -7,6 +7,7 @@ import os from 'node:os';
 import https from 'node:https';
 import http from 'node:http';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 const root=process.cwd(),folder=await fs.mkdtemp(path.join(os.tmpdir(),'ocr-auto-')),key='test-only-private-device-key-0123456789abcdef';
 let python,browser,backend,server;
 try{
@@ -33,6 +34,9 @@ try{
  await page.locator('#visionPassword').fill(key);await page.locator('#visionLoginButton').click();await page.waitForFunction(()=>document.getElementById('visionAuthStatus').textContent.startsWith('Connecté'));
  assert(await page.locator('#visionLogin').isHidden());assert.equal(await page.locator('#visionPassword').inputValue(),'');
  await page.locator('#visionReview').waitFor({state:'visible'});assert.equal(analysis.length,1);assert.match(await page.locator('#visionReadingList').textContent(),/2312 m/);assert.equal(await page.locator('#distance').inputValue(),'');
+ await page.locator('#visionDiagnosticSection summary').click();const zipPending=page.waitForEvent('download');await page.locator('#visionDiagnostic').click();const zip=await zipPending,zipBytes=await fs.readFile(await zip.path());assert.equal(zip.suggestedFilename(),'APP-SPORT-diagnostic.zip');assert(!zipBytes.includes(key));assert.equal(analysis.length,1);
+ const diagnostic=JSON.parse(execFileSync('python3',['-c',"import io,sys,json,zipfile,hashlib\nwith zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:\n assert z.testzip() is None\n print(json.dumps({'image':hashlib.sha256(z.read('image-1.jpg')).hexdigest(),'manifest':json.loads(z.read('diagnostic.json')),'result':json.loads(z.read('resultat.json'))}))"],{input:zipBytes,encoding:'utf8'}));
+ assert.equal(diagnostic.image,crypto.createHash('sha256').update(Buffer.from(analysis[0].images[0].data_url.split(',')[1],'base64')).digest('hex'));assert.equal(diagnostic.manifest.backend.received_images[0].sha256,diagnostic.image);assert.match(diagnostic.manifest.backend.engine_revision,/^[a-f0-9]{64}$/);assert.equal(diagnostic.result.readings.find(r=>r.quantity==='distance').value,'2312');
  await page.locator('#visionApply').click();assert.equal(await page.locator('#distance').inputValue(),'2312');assert.equal(await page.locator('#unit').inputValue(),'m');
  await page.locator('#start').fill('2026-11-29T07:00');await page.locator('#reviewed').check();await page.locator('#exportFormat').selectOption('tcx');const downloading=page.waitForEvent('download');await page.locator('button[onclick="downloadWorkout()"]').click();const file=await downloading;assert.match(await fs.readFile(await file.path(),'utf8'),/<DistanceMeters>2312.0<\/DistanceMeters>/);
  const cookies=await context.cookies(origin+'/v1/session'),device=cookies.find(c=>c.name==='__Secure-app-sport-ocr-device');assert(device);assert(device.httpOnly&&device.secure);assert.equal(device.sameSite,'Strict');assert(!device.value.includes(key));assert(device.expires>Date.now()/1000+6*86400);
@@ -41,5 +45,5 @@ try{
  const state=await(await fetch(backend+'/__test/state')).json();assert.equal(state.calls,2);assert.deepEqual(state.batches,[1,2]);assert.equal(analysis.length,2);assert.equal(credentials.filter(c=>'password'in c).length,1);assert(credentials.some(c=>Object.keys(c).length===0));
  await page.reload();await page.waitForFunction(()=>document.getElementById('visionAuthStatus').textContent.startsWith('Connecté'));assert(await page.locator('#visionLogin').isHidden());assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
  await page.locator('#visionLogout').click();await page.waitForFunction(()=>!document.getElementById('visionLogin').hidden);assert(!(await context.cookies(origin+'/v1/session')).some(c=>c.name==='__Secure-app-sport-ocr-device'));await page.reload();await page.locator('#visionLoginButton').waitFor();assert(await page.locator('#visionLogin').isVisible());assert.deepEqual(errors,[]);
- console.log('PASS mobile : 2312 m conservés, pas de faux exemple 5 km, photo analysée automatiquement une fois, batch remplacé, cookie HttpOnly 7 jours, renouvellement et rechargement sans clé, déconnexion, TCX. OCR simulé.');
+ console.log('PASS mobile : 2312 m conservés, photo automatique, cookie 7 jours, renouvellement sans clé, déconnexion, TCX, ZIP de diagnostic identique aux octets reçus sans clé et sans nouvelle analyse. OCR simulé.');
 }finally{await browser?.close();if(python&&python.exitCode===null){const stopped=new Promise(resolve=>python.once('exit',resolve));python.kill();await stopped;}if(server)await new Promise(resolve=>server.close(resolve));await fs.rm(folder,{recursive:true,force:true});}

@@ -114,6 +114,12 @@ docker compose stats --no-stream vision
 
 Le statut doit indiquer `engine:local` et `external_api:false`. Cela confirme le mode, pas la qualité d’une photo. Les limites applicatives sont 2 analyses/minute, 20/jour et 60 images/jour ; elles protègent la petite machine. Aucune requête d’export ou d’import n’entre dans cette analyse.
 
+### Une valeur reste illisible sur le téléphone
+
+Après l'analyse, ouvrir **Aide au dépannage de la lecture**, puis **Enregistrer le diagnostic (ZIP)**. Le fichier `APP-SPORT-diagnostic.zip` se trouve dans les téléchargements du navigateur, accessibles depuis Fichiers sur iPhone. Il contient les octets exacts des images envoyées (sans nouveau redimensionnement), le résultat, le navigateur, le hash du moteur, les versions des bibliothèques et les empreintes des images reçues par le serveur. Aucun cookie, clé, mot de passe ni jeton de connexion n'est exporté. L'archive est créée sur le téléphone à la demande ; aucun transfert supplémentaire ni nouvelle analyse ne sont déclenchés. Ne la partager que volontairement, puisqu'elle contient les photos de la séance.
+
+Cette archive permet de comparer le vrai JPEG de Safari à celui utilisé dans les essais Chromium. Le fichier HEIC original seul ne suffit pas à reproduire les différences entre décodeurs et moteurs de rendu. Si le problème est toujours présent, joindre ce ZIP au dépannage, puis conserver la correction manuelle pour la séance concernée.
+
 ### Option OpenAI conservée séparément
 
 Pour une machine/utilisation où l’on souhaite explicitement cette option payante :

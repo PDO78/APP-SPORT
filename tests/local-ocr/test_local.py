@@ -2,6 +2,7 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
+import hashlib
 import io
 import json
 import os
@@ -158,6 +159,16 @@ class LocalTests(unittest.TestCase):
         self.assertEqual(result['readings'],[]);self.assertEqual(result['machine_state'],'unknown')
         self.assertTrue(result['warnings'])
         self.assertEqual(response.headers['cache-control'],'no-store')
+
+    def test_diagnostics_identify_actual_image_and_engine_without_credentials(self):
+        response=self.web.post('/v1/analyze',headers=self.login(),json=self.body)
+        self.assertEqual(response.status_code,200)
+        metadata=response.json()['diagnostics']
+        raw=base64.b64decode(self.image['data_url'].split(',')[1])
+        self.assertEqual(metadata['received_images'],[{'id':'img-1','sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),'width':10,'height':10}])
+        self.assertEqual(metadata['engine_revision'],hashlib.sha256((ROOT/'deploy/private/ocr/engine.py').read_bytes()).hexdigest())
+        self.assertEqual(set(metadata['runtime']),{'architecture','numpy','opencv','pillow'})
+        self.assertNotIn(self.key,json.dumps(metadata));self.assertNotIn('token',metadata)
 
     def test_invalid_images_remote_urls_and_size_rejected(self):
         headers=self.login()

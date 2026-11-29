@@ -1,11 +1,13 @@
 """Reconnaissance locale, sans API ni connexion sortante. Serveur personnel."""
 import base64
+import io
 from contextlib import closing
 import hashlib
 import hmac
 import json
 import math
 import os
+import platform
 from pathlib import Path
 import secrets
 import sqlite3
@@ -15,6 +17,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 import jsonschema
+import cv2
+import numpy as np
+from PIL import Image, __version__ as pillow_version
 from engine import analyze, decode
 
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
@@ -22,6 +27,7 @@ analysis_lock=threading.Lock()
 schema=json.loads(Path(__file__).with_name('schema.json').read_text())
 DEVICE_COOKIE='__Secure-app-sport-ocr-device'
 DEVICE_SECONDS=7*86400
+ENGINE_REVISION=hashlib.sha256(Path(__file__).with_name('engine.py').read_bytes()).hexdigest()
 
 
 class Error(Exception):
@@ -157,7 +163,15 @@ def run_analysis(images,equipment):
         allowed={identity for identity,_ in images}
         for value in result['readings']+result['unclassified_readings']:
             if not set(value['source_image_ids'])<=allowed:raise ValueError('Source invalide')
-        return {'result':result}
+        received=[]
+        for identity,raw in images:
+            with Image.open(io.BytesIO(raw)) as image:
+                received.append({'id':identity,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw),'width':image.width,'height':image.height})
+        return {'result':result,'diagnostics':{
+            'engine_revision':ENGINE_REVISION,
+            'runtime':{'architecture':platform.machine(),'numpy':np.__version__,'opencv':cv2.__version__,'pillow':pillow_version},
+            'received_images':received
+        }}
     except TimeoutError:raise Error(504,'Analyse trop longue. Réduis le nombre d’images ou complète les valeurs manuellement.') from None
 
 

@@ -48,9 +48,10 @@ function controls(active){
  $('manual').querySelectorAll('input,select,button').forEach(input=>input.disabled=active);
  for(const id of ['photo','photos','videoFile','videoLibrary','capture','clearFrames','eq','newSession','autoVideo','visionUsername','visionPassword','visionLoginButton'])$(id).disabled=active;
  $('cancelOCR').hidden=!active;$('visionApply').disabled=active||!pendingVision;
+ $('visionDiagnostic').disabled=active||!pendingVision;
  $('frames').querySelectorAll('input,button,select').forEach(input=>input.disabled=active);window.SportVideo?.update();
 }
-function invalidateVision(){pendingVision=null;$('visionReview').hidden=true;$('visionSources').replaceChildren();$('visionReadingList').replaceChildren();$('visionApply').disabled=true;$('ocrText').textContent='';}
+function invalidateVision(){pendingVision=null;$('visionReview').hidden=true;$('visionSources').replaceChildren();$('visionReadingList').replaceChildren();$('visionApply').disabled=true;$('visionDiagnosticSection').hidden=true;$('visionDiagnosticStatus').textContent='';$('ocrText').textContent='';}
 function showVision(reply,equipment){
  pendingVision={...reply,equipment};$('visionReadingList').replaceChildren();
  const categories={instantaneous:'Instantanée',average:'Moyenne',cumulative:'Cumulée',setting:'Réglage',unknown:'Nature non identifiée'};
@@ -61,8 +62,16 @@ function showVision(reply,equipment){
  for(const r of reply.result.unclassified_readings){const item=document.createElement('p');item.textContent='Valeur non attribuée : '+(r.value??'Non renseigné')+' · libellé : '+(r.label||'non identifié')+' · unité : '+(r.unit||'non identifiée')+' · '+r.reason;$('visionReadingList').append(item);}
  for(const warning of reply.result.warnings){const item=document.createElement('p');item.textContent=warning;$('visionReadingList').append(item);}
  $('visionSources').replaceChildren();for(const image of reply.images){const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=image.data_url;img.alt='Image transmise '+image.id;img.style.width='100%';caption.textContent=image.id+(image.timestamp_seconds===null?'':' — '+image.timestamp_seconds+' s dans la vidéo');figure.append(img,caption);$('visionSources').append(figure);}
- $('ocrText').textContent=JSON.stringify(reply.result,null,2);$('visionReview').hidden=false;$('visionApply').disabled=false;$('visionReview').scrollIntoView({block:'start',behavior:'smooth'});
+ $('ocrText').textContent=JSON.stringify(reply.result,null,2);$('visionDiagnosticSection').hidden=!SportVisionClient.local;$('visionReview').hidden=false;$('visionApply').disabled=false;$('visionReview').scrollIntoView({block:'start',behavior:'smooth'});
 }
+$('visionDiagnostic').onclick=()=>{
+ if(!SportVisionClient.local||!pendingVision||busy)return;
+ try{
+  const blob=SportVisionDiagnostics.archive(pendingVision,pendingVision.equipment,navigator.userAgent),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='APP-SPORT-diagnostic.zip';link.hidden=true;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  $('visionDiagnosticStatus').textContent='ZIP préparé. Retrouve APP-SPORT-diagnostic.zip dans les téléchargements de Safari ou dans Fichiers, puis joins-le au dépannage si tu le souhaites.';
+ }catch(e){$('visionDiagnosticStatus').textContent='Diagnostic impossible : '+e.message;}
+};
 $('cancelOCR').onclick=()=>{analysisController?.abort();status('Annulation de l’analyse IA…');};
 window.addEventListener('vision-logout',()=>{autoPending=false;analysisController?.abort();invalidateVision();});
 $('analyze').onclick=async()=>{
