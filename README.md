@@ -14,6 +14,8 @@ Par défaut `backendURL` est vide : la reconnaissance IA est explicitement indis
 
 ## Validation
 
+Le formulaire affiche la durée en **minutes et secondes**, sans décimales ambiguës. Le bouton **Filmer en haute définition** demande la caméra arrière en HD et l'autofocus continu lorsqu'il est disponible ; l'import d'une vidéo originale reste recommandé si l'aperçu est flou. Voir [la capture mobile et ses limites de validation](docs/MOBILE-CAPTURE.md).
+
 - `npm ci`, puis `npm test` : tests unitaires existants + protocole IA, authentification et quotas transactionnels dans le runtime Worker local. Le fournisseur IA est **simulé**.
 - `npm run test:browser` : parcours mobile, authentification, consentement, revue JSON avant reprise, correction manuelle, export TCX, vidéo groupée, annulation et erreurs. Le fournisseur IA est **simulé**, ces tests ne prouvent pas la reconnaissance des médias réels.
 - `npm run worker:check` : compilation Worker sans déploiement (voir les variables de répertoire temporaires dans la documentation si l’environnement interdit les caches utilisateur).

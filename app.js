@@ -20,17 +20,17 @@ function render(){
 }
 function add(source){invalidateVision();if(frames.length>=12)throw Error('Limite de 12 images atteinte. Efface les images pour recommencer.');const canvas=document.createElement('canvas'),ratio=Math.min(1,1600/source.width);canvas.width=Math.round(source.width*ratio);canvas.height=Math.round(source.height*ratio);canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);frames.push({src:canvas.toDataURL('image/png'),selected:true});render();}
 async function autoPhotos(){
- if(!SportVisionClient.local||!autoPending||autoStarting||busy||videoProcessing||window.accountImportBusy?.()||!frames.some(f=>f.selected))return;
+ if(!SportVisionClient.local||!autoPending||autoStarting||busy||videoProcessing||window.accountImportBusy?.()||window.SportCamera?.busy()||!frames.some(f=>f.selected))return;
  autoStarting=true;const batch=photoBatch;
  try{
   if(!await SportVisionClient.connectionReady()){status('Photo conservée. Connecte ce téléphone une première fois ou rétablis la connexion : elle sera analysée automatiquement.');return;}
-  if(batch!==photoBatch||!autoPending||busy||videoProcessing)return;
+  if(batch!==photoBatch||!autoPending||busy||videoProcessing||window.SportCamera?.busy())return;
   autoPending=false;await $('analyze').onclick();
  }finally{autoStarting=false;if(autoPending&&batch!==photoBatch)queueMicrotask(autoPhotos);}
 }
-window.addEventListener('vision-ready',()=>{autoPhotos();});window.addEventListener('account-import-idle',()=>{autoPhotos();});
+window.addEventListener('camera-opening',()=>{++photoBatch;autoPending=false;});window.addEventListener('vision-ready',()=>{autoPhotos();});window.addEventListener('account-import-idle',()=>{autoPhotos();});
 async function photos(event){
- if(busy||videoProcessing||window.accountImportBusy?.())return;
+ if(busy||videoProcessing||window.accountImportBusy?.()||window.SportCamera?.busy())return;
  const files=Array.from(event.target.files),batch=++photoBatch;event.target.value='';
  if(!files.length)return;
  if(SportVisionClient.local){$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;$('recognition').textContent='Nouvelle photo reçue : vérifie les résultats avant de les reprendre dans le formulaire.';autoPending=false;frames=[];invalidateVision();window.SportVideo?.clear();render();}
@@ -46,14 +46,14 @@ $('clearFrames').onclick=()=>{if(busy)return;++photoBatch;autoPending=false;fram
 let analysisController=null,generation=0;
 function controls(active){
  $('manual').querySelectorAll('input,select,button').forEach(input=>input.disabled=active);
- for(const id of ['photo','photos','videoFile','videoLibrary','capture','clearFrames','eq','newSession','autoVideo','visionUsername','visionPassword','visionLoginButton'])$(id).disabled=active;
+ for(const id of ['photo','photos','videoFile','videoLibrary','capture','clearFrames','eq','newSession','openCamera','autoVideo','visionUsername','visionPassword','visionLoginButton'])$(id).disabled=active;
  $('cancelOCR').hidden=!active;$('visionApply').disabled=active||!pendingVision;
  $('visionDiagnostic').disabled=active||!pendingVision;
  $('frames').querySelectorAll('input,button,select').forEach(input=>input.disabled=active);window.SportVideo?.update();window.dispatchEvent(new Event('session-controls-changed'));
 }
 function invalidateVision(){pendingVision=null;$('visionReview').hidden=true;$('visionSources').replaceChildren();$('visionReadingList').replaceChildren();$('visionApply').disabled=true;$('visionDiagnosticSection').hidden=true;$('visionDiagnosticStatus').textContent='';$('ocrText').textContent='';}
 function showVision(reply,equipment){
- pendingVision={...reply,equipment};$('visionReadingList').replaceChildren();
+ pendingVision={...reply,equipment,video_metadata:reply.images.some(image=>image.timestamp_seconds!==null)?window.SportVideo?.metadata():null};$('visionReadingList').replaceChildren();
  const categories={instantaneous:'Instantanée',average:'Moyenne',cumulative:'Cumulée',setting:'Réglage',unknown:'Nature non identifiée'};
  const statuses={readable:'lisible',absent:'absente',unreadable:'illisible',conflicting:'contradictoire'},confidence={high:'élevée',medium:'moyenne',low:'faible'},units={unknown:'unité non identifiée',level:'niveau',count:'coups',spm:'coups/min',rpm:'tr/min'};
  const states={paused:'PAUSE',active:'EN COURS',stopped:'ARRÊT',unknown:'Non identifié'};
@@ -75,7 +75,7 @@ $('visionDiagnostic').onclick=()=>{
 $('cancelOCR').onclick=()=>{analysisController?.abort();status('Annulation de l’analyse IA…');};
 window.addEventListener('vision-logout',()=>{autoPending=false;analysisController?.abort();invalidateVision();});
 $('analyze').onclick=async()=>{
- const selected=frames.filter(f=>f.selected);if(busy||videoProcessing||window.accountImportBusy?.())return false;
+ const selected=frames.filter(f=>f.selected);if(busy||videoProcessing||window.accountImportBusy?.()||window.SportCamera?.busy())return false;
  if(!selected.length){status('Sélectionne au moins une image.');return false;}
  busy=true;const id=++generation;analysisController=new AbortController();const signal=analysisController.signal;invalidateVision();$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;render();controls(true);const equipment=$('eq').value;
  const timer=setTimeout(()=>analysisController?.abort(),SportVisionClient.local?165000:110000);
@@ -87,17 +87,17 @@ $('analyze').onclick=async()=>{
  finally{clearTimeout(timer);analysisController=null;busy=false;render();controls(false);}
 };
 $('visionApply').onclick=()=>{
- if(!pendingVision||busy||videoProcessing)return;const {result,equipment}=pendingVision;if(result.equipment!==({rameur:'rowing',tapis:'treadmill',elliptique:'elliptical'}[equipment])){status('Équipement non confirmé par la lecture. Utilise la saisie manuelle.');return;}
+ if(!pendingVision||busy||videoProcessing||window.accountImportBusy?.()||window.SportCamera?.busy())return;const {result,equipment}=pendingVision;if(result.equipment!==({rameur:'rowing',tapis:'treadmill',elliptique:'elliptical'}[equipment])){status('Équipement non confirmé par la lecture. Utilise la saisie manuelle.');return;}
  const mapped=SportVisionResults.formValues(result,equipment);$('eq').value=equipment;updateExtra();
  for(const key of SportOCR.keys(equipment))if($(key))$(key).value=mapped.values[key]===undefined?'':String(mapped.values[key]);
  $('unit').value=mapped.values.unit||(equipment==='rameur'?'m':'km');$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;
  $('recognition').textContent=['Valeurs reprises après vérification du résultat IA. Les valeurs absentes, incertaines et les mesures instantanées non pertinentes restent vides.',...mapped.warnings].join('\n');location.hash='manual';
 };
 
-window.clearSessionMedia=function(){if(busy||videoProcessing||window.accountImportBusy?.())return false;$('clearFrames').click();return true;};
-window.ocrBusy=()=>busy||videoProcessing;
+window.clearSessionMedia=function(){if(busy||videoProcessing||window.accountImportBusy?.()||window.SportCamera?.busy())return false;$('clearFrames').click();return true;};
+window.ocrBusy=()=>busy||videoProcessing||Boolean(window.SportCamera?.busy());
 window.SportMedia={
- beginVideo(){if(busy||videoProcessing||window.accountImportBusy?.())throw Error('Un traitement est déjà en cours.');++photoBatch;autoPending=false;$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;videoProcessing=true;render();controls(true);$('cancelOCR').hidden=true;},
+ beginVideo(){if(busy||videoProcessing||window.accountImportBusy?.()||window.SportCamera?.busy())throw Error('Un traitement est déjà en cours.');++photoBatch;autoPending=false;$('minutes').dispatchEvent(new Event('input',{bubbles:true}));$('reviewed').checked=false;videoProcessing=true;render();controls(true);$('cancelOCR').hidden=true;},
  setVideoFrames(items){if(busy)throw Error('Une analyse IA est en cours.');invalidateVision();frames=items.map(item=>({...item,selected:true,origin:'video'}));videoProcessing=false;render();controls(false);},
  endVideo(){videoProcessing=false;render();controls(busy);},
  analyze:()=> $('analyze').onclick()

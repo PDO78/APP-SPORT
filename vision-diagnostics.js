@@ -36,7 +36,8 @@ function archive(reply,equipment,userAgent=''){
   runtime:{architecture:d.runtime?.architecture,numpy:d.runtime?.numpy,opencv:d.runtime?.opencv,pillow:d.runtime?.pillow},
   received_images:(d.received_images||[]).map(i=>({id:i.id,sha256:i.sha256,bytes:i.bytes,width:i.width,height:i.height}))
  }:null;
- const manifest={format:'app-sport-local-diagnostic-v1',equipment,user_agent:String(userAgent).slice(0,500),images,backend};
+ const v=reply.video_metadata,video=v?{capture_source:v.capture_source,bytes:v.bytes,mime_type:v.mime_type,width:v.width,height:v.height,duration_seconds:v.duration_seconds,extracted_width:v.extracted_width,extracted_height:v.extracted_height,recorder:v.recorder?{requested_width:v.recorder.requested_width,requested_height:v.recorder.requested_height,camera_width:v.recorder.camera_width,camera_height:v.recorder.camera_height,focus_mode_requested:v.recorder.focus_mode_requested,focus_mode_reported:v.recorder.focus_mode_reported}:null}:null;
+ const manifest={video,format:'app-sport-local-diagnostic-v1',equipment,user_agent:String(userAgent).slice(0,500),images,backend};
  entries.push(['diagnostic.json',encoder.encode(JSON.stringify(manifest,null,2))],['resultat.json',encoder.encode(JSON.stringify(reply.result,null,2))]);
  return zip(entries);
 }
